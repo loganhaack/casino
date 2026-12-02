@@ -79,7 +79,17 @@ one card and can't be resplit, insurance offered, no surrender, 75% penetration.
 dealer hits soft 17, Aces may be resplit, doubles on hard 9-11 and splits of
 every pair except tens are free, and a dealer 22 pushes every live hand.
 
-Bets are multiples of 10 so 3:2 and insurance always pay whole chips.
+**Low limit** (10 to 500): 6 decks, dealer hits soft 17, blackjack pays
+**6:5**, continuous shuffler (every hand from a full, freshly shuffled shoe),
+otherwise as Blackjack, side bets included. A worse game on purpose, the way
+low-limit tables on the Strip are; the tile says so.
+
+**High limit** (100 to your rank's limit): 2 decks, dealer stands on soft 17,
+3:2, hand-shuffled with the cut card at 65%. No side bets.
+
+Bets are multiples of 10 so 3:2, 6:5 and insurance always pay whole chips.
+Each table's minimum and maximum are in `tables.js` (`floor`), the same for
+every player; your rank's limit still caps the maximum.
 
 **Side bets** on both tables: Perfect Pairs (perfect 25, colored 12, mixed 6,
 Wizard Table A) and 21+3 (suited trips 100, straight flush 40, trips 30,
@@ -92,13 +102,17 @@ isn't.
 | Live dealer vs exact (crypto shuffle + engine draw loop) | chi-square passes, 1 and 6 decks, S17 and H17 |
 | Blackjack house edge, basic strategy | ~0.43% of initial bet (150M simulated rounds over five runs); published 0.44% |
 | H17 instead of S17 | costs ~0.2pp (published ~0.22pp) |
+| Low-limit house edge (6:5, H17, shuffler), basic strategy | 1.96% (200M rounds, ± 0.008%) |
+| 6:5 instead of 3:2 on the same table | costs ~1.36pp (natural frequency x 0.3 units), checked every harness run |
+| High-limit house edge (2 decks, S17, 65% cut card), basic strategy | 0.25% (200M rounds, ± 0.008%), with the 6-deck chart |
+| Continuous shuffler deal | each card drawn uniformly from the cards not yet dealt (chi-square, 1st and 5th card) |
 | Free Bet house edge, Free Bet strategy | ~1.04% (120M rounds over two runs); [Wizard of Odds](https://wizardofodds.com/games/free-bet-blackjack/): 1.04% |
 | Free Bet, no resplitting Aces | +0.074pp (80M rounds); Wizard of Odds: +0.08pp |
 | Free Bet played with the classic chart | ~2.2pp worse, so the Free Bet chart earns its keep |
 | Side-bet combination counts (exact enumeration) | identical to Wizard of Odds' published counts: Perfect Pairs (8 decks), 21+3 (6 and 8 decks) |
 | Side-bet house edges | match Wizard of Odds for 4 Perfect Pairs and 5 21+3 paytables across 1-8 decks; this game: Perfect Pairs 6.1093%, 21+3 4.6210% (6 decks) |
 | Side bets dealt in play | category chi-square and realized return match the exact enumeration over 1M rounds per table |
-| Chip accounting through the real page code | exact on both tables, under basic strategy and random play with insurance and both side bets |
+| Chip accounting through the real page code | exact on every table, under basic strategy and random play with insurance and both side bets |
 
 Wizard's 21+3 page labels two figures "7 decks: 6.29%" (Version 5) and "Six
 decks: 3.70%" (Version 7). Wizard's own combination tables, which match ours
@@ -209,6 +223,48 @@ through saving (the vault), not handouts. Never through odds.
       reel strips, free spins, online and offline.
 - [x] Linked progressive jackpots (Mini/Minor must-hit-by with published
       SHA-256 commitments, Major/Grand mystery), big-hit popups, sound.
+
+### Floor realism (next)
+
+Making it feel like a real Strip casino floor. Done one at a time, in this
+order (smallest and most self-contained first). None of it may touch a deal:
+anything that changes a rule goes through `tables.js` and that game's scripts,
+and anything else is presentation only.
+
+- [x] **One chip palette, Vegas colors.** Every game, roulette included,
+      draws chips from the same `CHIP_DENOMS` (white 1, red 5, green 25,
+      black 100, purple 500, gold 1K). The tray is a real rack now: payouts
+      land in the chips they were paid in, bets make change from bigger
+      chips, and **Color up** trades it all for the fewest chips. Display
+      only: the rack always adds up to the balance and nothing else reads it.
+- [x] **Shuffle realism.** The shoe is drawn: discards fill toward a red cut
+      card (`penetration: 0.75`), the cut card coming out is announced, and
+      the next deal riffles (sound + animation), offline and online. The
+      engine has a `csm` rule key (continuous shuffler: a full, freshly
+      shuffled shoe every round). No table uses it yet; the CSM table comes
+      with the next item, with its own measured edge.
+- [x] **Tables with different limits and rules.** Several tables per game on
+      the floor, each with its own minimum, maximum and rules, the way a real
+      pit runs a low-limit 6:5 table next to a high-limit 3:2 one (and a
+      single-zero roulette table at a higher minimum). Each is a rule set in
+      `tables.js` with its own measured edge shown at the table. Your rank's
+      limit still caps the bet; which tables exist and their rules are the
+      same for everyone.
+- [ ] **Casino floor lobby and ambient sound.** A drawn floor map (table pits,
+      the slot floor, a cage) as the way to choose a game and table, instead
+      of tabs; quiet ambient casino sound per area, synthesized in `sound.js`
+      and off with the existing sound toggle. Dependency-free, no assets
+      fetched from anywhere. Direction (owner): the way social casino apps
+      present it, a lobby of table and machine tiles grouped by game, each
+      tile showing its stakes, rules and house edge, with tables and slots in
+      one place. Original look; not a copy of any particular app.
+- [ ] **Shared tables online.** Friends sit at the same blackjack shoe (and
+      roulette wheel): one server-side shoe, several seats, each player's own
+      hand and wallet, everyone sees the cards as they're dealt. Needs a
+      table/seat schema (migration), turn order and timeouts, and a way for
+      the page to hear about other players' actions (Supabase Realtime or
+      polling over `fetch()`). Biggest item; same engine, same rules, and the
+      deal is still indifferent to who is sitting there.
 
 ## Extending it
 

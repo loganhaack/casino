@@ -102,6 +102,8 @@
   const DEFAULT_RULES = Object.freeze({
     decks: 6,
     penetration: 0.75,        // reshuffle once this fraction of the shoe is dealt
+    csm: false,               // continuous shuffler: every round is dealt from a freshly
+                              // shuffled full shoe (penetration is then unused)
     hitSoft17: false,         // false = S17, true = H17
     blackjackPays: Object.freeze([3, 2]),
     insurance: true,          // offered when the dealer shows an Ace; pays 2:1
@@ -146,7 +148,7 @@
     const bad = (msg) => { throw new RangeError('Invalid blackjack rules: ' + msg); };
     if (!Number.isInteger(r.decks) || r.decks < 1 || r.decks > 8) bad('decks must be 1..8');
     if (!(r.penetration > 0 && r.penetration < 1)) bad('penetration must be in (0, 1)');
-    for (const k of ['hitSoft17', 'insurance', 'doubleAfterSplit', 'resplitAces', 'hitSplitAces',
+    for (const k of ['csm', 'hitSoft17', 'insurance', 'doubleAfterSplit', 'resplitAces', 'hitSplitAces',
                      'push22', 'freeDoubles', 'freeSplits']) {
       if (typeof r[k] !== 'boolean') bad(k + ' must be boolean');
     }
@@ -296,8 +298,16 @@
     const n = 52 * rules.decks;
     const cards = new Array(n);
     for (let i = 0; i < n; i++) cards[i] = i % 52;
+    if (rules.csm) {
+      // A continuous shuffler puts every card back after each round. cut = 0:
+      // needsShuffle() is true as soon as a round has been dealt from it.
+      // lazy: drawCard() picks each card uniformly from the cards not yet
+      // dealt, at the moment it's drawn (Fisher-Yates one step at a time).
+      // Same deal as shuffling the whole shoe first, without 312 draws a round.
+      return { decks: rules.decks, cards, pos: 0, cut: 0, csm: true, lazy: true, stacked: false };
+    }
     shuffleInPlace(cards, randInt || cryptoRandInt);
-    return { decks: rules.decks, cards, pos: 0, cut: Math.floor(n * rules.penetration), stacked: false };
+    return { decks: rules.decks, cards, pos: 0, cut: Math.floor(n * rules.penetration), csm: false, stacked: false };
   }
 
   /** A shoe that deals exactly these cards in order. For tests and replays. */
@@ -330,6 +340,10 @@
       shuffleInPlace(cards, randInt || cryptoRandInt);
       shoe.cards = cards; shoe.pos = 0; shoe.cut = 0;   // cut = 0: full reshuffle after this round
       round.midRoundReshuffle = true;
+    }
+    if (shoe.lazy) {
+      const c = shoe.cards, i = shoe.pos, j = i + (randInt || cryptoRandInt)(c.length - i);
+      const t = c[i]; c[i] = c[j]; c[j] = t;
     }
     return shoe.cards[shoe.pos++];
   }
@@ -751,6 +765,7 @@
     ACE, cardValue, handValue, isNatural, dealerShouldHit,
     DEFAULT_RULES, makeRules,
     cryptoRandInt, newShoe, stackedShoe, needsShuffle,
+    _drawCard: drawCard,      // for tests (the lazy CSM deal's uniformity)
     startRound, legalActions, freeOffers, act, playDealer, basicStrategy,
     SIDE_BETS, DEALT_SIDE_BETS, perfectPairsHand, twentyOnePlus3Hand, sideBetPays, sideBetCounts, sideBetReturn,
   };

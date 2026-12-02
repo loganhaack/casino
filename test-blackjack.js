@@ -419,6 +419,29 @@ throws('6:5 with betUnit 2 rejected', () => BJ.makeRules({ blackjackPays: [6, 5]
 throws('insurance with odd betUnit rejected', () => BJ.makeRules({ betUnit: 5, blackjackPays: [1, 1] }), RangeError);
 throws('bad doubleOn rejected', () => BJ.makeRules({ doubleOn: 'soft' }), RangeError);
 throws('decks 0 rejected', () => BJ.makeRules({ decks: 0 }), RangeError);
+throws('non-boolean csm rejected', () => BJ.makeRules({ csm: 1 }), RangeError);
+{
+  // Continuous shuffler: a fresh full shoe for every round, never a cut card mid-shoe.
+  const csm = BJ.makeRules({ csm: true });
+  const sh = BJ.newShoe(csm);
+  check('csm: shoe flagged', sh.csm, true);
+  check('csm: needs a shuffle as soon as it exists (deal reshuffles every round)', BJ.needsShuffle(sh), true);
+  const sh2 = BJ.newShoe(BJ.makeRules({}));
+  check('hand-shuffled: cut card at 75% of 312', sh2.cut, 234);
+  check('hand-shuffled: no shuffle before the cut card', BJ.needsShuffle(sh2), false);
+  // The lazy CSM deal is uniform: first and fifth card of a round, over many rounds.
+  for (const at of [0, 4]) {
+    const N = 520000, obs = new Array(52).fill(0);
+    for (let i = 0; i < N; i++) {
+      const s = BJ.newShoe(csm);
+      const r = { dealer: [], hands: [] };
+      let c; for (let k = 0; k <= at; k++) c = BJ._drawCard(r, s);
+      obs[c]++;
+    }
+    const chi = obs.reduce((x, o) => x + (o - N / 52) ** 2 / (N / 52), 0);   // df 51: 99.9th pct ~ 87
+    check(`csm: card ${at + 1} of a round uniform over 52 (chi2 ${chi.toFixed(1)} < 87)`, chi < 87, true);
+  }
+}
 throws('stacked shoe exhausted', () => play({}, 'T 9 7', 10, []), Error);
 
 // Basic strategy spot checks (6D S17 DAS unless noted)
@@ -669,7 +692,7 @@ let fuzzReshuffles = 0, fuzzSplitHands = 0;
         decks: [1, 2, 6, 8][rnd(4)], penetration: [0.5, 0.75, 0.95][rnd(3)],
         hitSoft17: !!rnd(2), insurance: !!rnd(2), doubleAfterSplit: !!rnd(2),
         doubleOn: ['any', '9-11', '10-11'][rnd(3)], maxHands: 1 + rnd(4),
-        resplitAces: !!rnd(2), hitSplitAces: !!rnd(2),
+        resplitAces: !!rnd(2), hitSplitAces: !!rnd(2), csm: rnd(4) === 0,
         push22: !!rnd(2), freeDoubles: !!rnd(2), freeSplits: !!rnd(2),
         perfectPairs: rnd(2) ? SB.perfectPairs : null, twentyOnePlus3: rnd(2) ? SB.twentyOnePlus3 : null,
       });

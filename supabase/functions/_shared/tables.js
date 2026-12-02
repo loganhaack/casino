@@ -52,8 +52,44 @@
     // payout harness fails if it drifts more than 4 SE from what it measures.
     fbPotOfGoldEdge: 0.0681,
 
-    bjMinBet: 10,
-    bjBetStep: 10,
+    // Low-limit blackjack, the way the Strip deals it: 6:5 naturals, dealer
+    // hits soft 17, continuous shuffler. A worse game on purpose; its edge is
+    // shown at the table. 6:5 needs bets in 10s (betUnit) to pay whole chips
+    // AND allow insurance (half the bet).
+    blackjackLow: {
+      decks: 6, penetration: 0.75, csm: true, hitSoft17: true, blackjackPays: [6, 5],
+      insurance: true, doubleOn: 'any', doubleAfterSplit: true, maxHands: 4,
+      resplitAces: false, hitSplitAces: false, betUnit: 10,
+      perfectPairs:   { perfect: 25, colored: 12, mixed: 6 },
+      twentyOnePlus3: { suitedTrips: 100, straightFlush: 40, trips: 30, straight: 10, flush: 5 },
+    },
+    // Basic strategy, 200M simulated rounds: 1.9613% +/- 0.0081% (2026-11-23).
+    // 6:5 alone costs ~1.36 points; the shuffler (no cut-card effect) gives a little back.
+    bjLowHouseEdge: 0.0196,
+
+    // High-limit blackjack: double deck, dealer stands on soft 17, 3:2,
+    // hand-shuffled with the cut card about two-thirds in. No side bets.
+    blackjackHigh: {
+      decks: 2, penetration: 0.65, hitSoft17: false, blackjackPays: [3, 2],
+      insurance: true, doubleOn: 'any', doubleAfterSplit: true, maxHands: 4,
+      resplitAces: false, hitSplitAces: false, betUnit: 2,
+    },
+    // Basic strategy (the 6-deck chart), 200M simulated rounds: 0.2540% +/- 0.0081% (2026-11-23).
+    bjHighHouseEdge: 0.0025,
+
+    // THE FLOOR: every table you can sit at and its limits. The same for
+    // everyone (hard rule 2): your rank's limit still caps any bet (max: null
+    // means "your rank's limit"), but which tables exist, their rules and
+    // their minimums never depend on who you are. game: the family the
+    // economy sees (quests and promos for 'bj' count at every blackjack table).
+    floor: {
+      bj:          { game: 'bj', room: 'Main floor', min: 10,  max: null, step: 10 },
+      bjlo:        { game: 'bj', room: 'Low limit',  min: 10,  max: 500,  step: 10 },
+      bjhi:        { game: 'bj', room: 'High limit', min: 100, max: null, step: 10 },
+      fb:          { game: 'fb', room: 'Main floor', min: 10,  max: null, step: 10 },
+      rl_american: { game: 'roulette', room: 'Main floor', min: 5 },     // a spin's total
+      rl_european: { game: 'roulette', room: 'High limit', min: 25 },
+    },
 
     // Three Card Poker paytables (pays N to 1), played by tcp-core.js.
     // Change any of these and re-run

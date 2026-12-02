@@ -137,9 +137,28 @@ moves chips and renders.
   (`sideBetCounts()`), in-page and by `enumerate-blackjack.js`, which checks
   the counts against Wizard of Odds combination tables exactly. Stats keep
   `mainNet` separate so side bets don't distort the main game's return.
-- In-progress rounds and shoes persist in `S.bj` / `S.fb` so a reload can't destroy
-  a wager. That also means upcoming cards are readable in `localStorage`: the
-  same obscurity-not-security caveat as the admin console.
+- In-progress rounds and shoes persist in `S.bj` / `S.bjlo` / `S.bjhi` / `S.fb`
+  so a reload can't destroy a wager. That also means upcoming cards of a
+  hand-shuffled shoe are readable in `localStorage`: the same
+  obscurity-not-security caveat as the admin console. (A CSM shoe's next card
+  isn't decided until it's drawn.)
+- `csm: true` (continuous shuffler) deals every round from a fresh full
+  shoe; `penetration` is then unused. The CSM shoe is lazy: `drawCard()`
+  picks each card uniformly from those not yet dealt (Fisher-Yates one step
+  at a time), so it costs ~6 draws a round, not 312. Every draw MUST go
+  through `drawCard()`; never read `shoe.cards[pos]` directly.
+- **The floor** (`TABLE_RULES.floor` in `tables.js`): every table's `min`,
+  `max` (null = the player's rank limit) and `step`, plus `game`, the family
+  the economy sees (`bj`, `bjlo`, `bjhi` all report `game: 'bj'` to
+  `ECON.bjFacts`, so quests and promos count them all). Blackjack tables:
+  `bj` main floor, `bjlo` low limit (6:5, H17, CSM, 10-500), `bjhi` high
+  limit (2 decks, S17, min 100, no side bets), `fb`. Roulette minimums per
+  wheel (`rl_american` 5, `rl_european` 25), passed to
+  `ROULETTE.betError/facts`. Page: `FLOOR`, `tableMax(id)`, `BJ_IDS`;
+  server: `tableLimit(a, t)`. Limits are the same for everyone (hard rule 2).
+  A new blackjack table: rules + measured edge in `tables.js`, a floor entry,
+  then `BJ_TABLES` / `BJ_IDS` (page) and `TABLES` (logic.js); the harnesses
+  iterate over every table.
 - Not supported (absent on purpose, not half-built): surrender, no-peek/ENHC.
 
 ## Economy
@@ -342,7 +361,8 @@ can refuse anything that isn't a real bet. A spin is one uniform pocket;
 `settle()` is the only payout. Exact edges by construction: (N+1)k/pockets.
 Online tables `rl_american` / `rl_european`. Bets on the layout leave the
 bankroll only when the spin is sent (nothing is "in play" between spins).
-Table limit is per bet; table minimum is 5 chips a spin.
+Table limit is per bet; table minimum a spin is per wheel (`floor`: 5
+American, 25 European).
 
 ## Players: leaderboard and profiles (online)
 
@@ -396,8 +416,19 @@ the server runs them (`logic.js` TOURNAMENTS); migration
 
 ## Next up
 
-The roadmap is done (see README). Ideas the owner hasn't decided on yet:
-friend lists, more slot machines, craps.
+Floor realism (owner's request, 2026-11-23), one item at a time, in the
+README order: one chip palette with Vegas colors + color up (done: the
+display-only `RACK` in `index.html`, `casino.rack.v1`, whose sum `rackSync()`
+forces to the balance on every render; never read it for anything but the
+tray); shuffle realism (done: `bjRenderShoe()` draws pos/cut, riffle on a
+new shoe; `csm` rule key in the core, `newShoe()` sets cut 0 so every deal
+reshuffles; the server view sends `csm`); several tables
+per game with their own limits and rules (done: see "The floor" under Blackjack core); a casino floor lobby with ambient
+sound; shared online tables. Full notes in the README roadmap. Dealer tipping
+was considered and dropped by the owner.
+
+Ideas the owner hasn't decided on yet: friend lists, more slot machines,
+craps, video poker, baccarat.
 
 Edge checks in both payout harnesses fail only beyond 4 standard errors
 (about 1 run in 16,000 for a correct game). If one fails, re-run once; if it

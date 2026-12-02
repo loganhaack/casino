@@ -66,6 +66,13 @@
     chip:  (t) => { noise(t, 0.045, { freq: 3200, q: 3, vol: 0.35 }); tone(t, 2600, 0.04, { type: 'triangle', vol: 0.12 }); },
     card:  (t) => noise(t, 0.08, { freq: 1600, q: 0.7, vol: 0.22 }),
     flip:  (t) => noise(t, 0.05, { freq: 2600, q: 1.2, vol: 0.16 }),
+    // A riffle: two quick runs of card ticks, then the squared-up thump.
+    shuffle: (t) => {
+      for (let k = 0; k < 2; k++) for (let i = 0; i < 12; i++) {
+        noise(t + k * 0.45 + i * 0.022, 0.03, { freq: 2200 + i * 60, q: 1.4, vol: 0.12 });
+      }
+      noise(t + 0.95, 0.07, { freq: 500, q: 0.8, vol: 0.25 });
+    },
     // Reels: a soft mechanical whir for `ms`, then each reel's thunk.
     spin:  (t, ms) => {
       const end = t + (ms || 1000) / 1000;

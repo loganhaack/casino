@@ -120,7 +120,7 @@ function uiRun(table, label, rounds, choose, side) {
   const ledgerBefore = Object.entries(S.econ.ledger).reduce((a, [k, v]) => a + (k === 'opening' ? 0 : v), 0);
   S.chips = BANK;
   st.stats = H.blankBj().stats;
-  st.bet = 10;
+  st.bet = require('./tables.js').floor[table].min;   // each table's own minimum (10, or 100 at high limit)
   st.side = Object.assign({ perfectPairs: 0, twentyOnePlus3: 0 }, side || {});
   let sumNet = 0, sumBase = 0, sumSq = 0, sumMain = 0;
   for (let i = 0; i < rounds; i++) {
@@ -144,7 +144,7 @@ function uiRun(table, label, rounds, choose, side) {
   const mean = sumMain / sumBase;   // main game only
   const se = Math.sqrt((sumSq / rounds - mean * mean) / rounds);
   const s = st.stats;
-  console.log(`  ${(H.BJ_TABLES[table].name + ', ' + label).padEnd(48)} ${ok ? 'CONSISTENT' : 'MISMATCH (chips created or destroyed!)'}  ${verdict(ok)}`);
+  console.log(`  ${(H.BJ_TABLES[table].name + ' (' + H.BJ_TABLES[table].room + '), ' + label).padEnd(60)} ${ok ? 'CONSISTENT' : 'MISMATCH (chips created or destroyed!)'}  ${verdict(ok)}`);
   console.log(`      ${rounds.toLocaleString()} rounds; chip delta ${delta.toLocaleString()} = tracked net (after ${econGrants.toLocaleString()} economy grants); ` +
     `doubles ${s.doubles}+${s.freeDoubles} free, splits ${s.splits}+${s.freeSplits} free, insured ${s.insured}, dealer-22 pushes ${s.dealer22}, ` +
     `side bets ${s.side.perfectPairs.bets + s.side.twentyOnePlus3.bets}`);
@@ -214,7 +214,7 @@ const matches = (rules, ref) => Object.keys(ref).every(k => rules[k] === ref[k])
     const rules = def.rules;
     const t0 = Date.now();
     const res = await simulate(rules, ENGINE_ROUNDS);
-    console.log(`\n  ${def.name}: ${pct(res.edge)} ± ${pct(res.se)}  (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+    console.log(`\n  ${def.name} (${def.room}): ${pct(res.edge)} ± ${pct(res.se)}  (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
 
     // B1. The number index.html shows players must match what we measure.
     const shown = def.edge;
@@ -251,6 +251,17 @@ const matches = (rules, ref) => Object.keys(ref).every(k => rules[k] === ref[k])
       const ok = d > 4 * Math.hypot(res.se, naive.se);
       console.log(`    strategy check   classic chart in this game: ${pct(naive.edge)} (+${(100 * d).toFixed(3)}pp); ` +
         `Free Bet chart must be better  ${verdict(ok)}`);
+    }
+
+    // B5. A short payout on naturals: the same table at 3:2 must be cheaper by
+    // about P(player natural, dealer none) x the shortfall in units:
+    // ~4.53% x 0.3 = 1.36pp for 6:5 with 6 decks.
+    const bp = rules.blackjackPays;
+    if (bp[0] * 2 < bp[1] * 3) {
+      const full = await simulate({ ...rules, blackjackPays: [3, 2], betUnit: 2 }, ENGINE_ROUNDS);
+      const d = res.edge - full.edge, want = 0.0453 * (1.5 - bp[0] / bp[1]);
+      const ok = Math.abs(d - want) < 4 * Math.hypot(res.se, full.se) + 0.0005;
+      console.log(`    ${bp.join(':')} vs 3:2      +${(100 * d).toFixed(3)}pp (expected ~${(100 * want).toFixed(2)}pp)  ${verdict(ok)}`);
     }
   }
 

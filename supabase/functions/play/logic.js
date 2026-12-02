@@ -49,8 +49,13 @@
   /** Online tables. Same rules objects the page builds (BJ_TABLES). */
   const TABLES = {
     bj: BJ.makeRules(TABLE_RULES.blackjack),
+    bjlo: BJ.makeRules(TABLE_RULES.blackjackLow),
+    bjhi: BJ.makeRules(TABLE_RULES.blackjackHigh),
     fb: BJ.makeRules(TABLE_RULES.freeBet),
   };
+  /** Table limits (tables.js floor): the same for everyone; your limit still caps the max. */
+  const FLOOR = TABLE_RULES.floor;
+  const tableLimit = (a, t) => FLOOR[t] && FLOOR[t].max != null ? Math.min(FLOOR[t].max, limitOf(a)) : limitOf(a);
   /** Slot machines: one table each, 'slot_<machine id>'. */
   const SLOT_TABLES = SLOTS.MACHINE_IDS.map(id => 'slot_' + id);
   const isSlot = (t) => SLOT_TABLES.includes(t);
@@ -86,7 +91,8 @@
 
   /** The bet limit for this bankroll: the tournament's (same for everyone) or your rank's. */
   const limitOf = (a) => (a.tourney ? TN.maxBet : rankOf(a.econ).maxBet);
-  function overLimit(a, limit, per) {
+  function overLimit(a, limit, per, t) {
+    if (t && FLOOR[t] && FLOOR[t].max === limit) refuse('over_limit', `This table's maximum is ${limit.toLocaleString('en-US')} ${per}.`);
     refuse('over_limit', a.tourney
       ? `The tournament limit is ${limit.toLocaleString('en-US')} ${per}.`
       : `Your table limit is ${limit.toLocaleString('en-US')} ${per}. Rank up to raise it.`);
@@ -145,7 +151,7 @@
       seq: ts.seq,
       rounds: ts.n,
       // How far into the shoe, for display. The cards themselves never leave the server.
-      shoe: ts.shoe ? { decks: ts.shoe.decks, dealt: ts.shoe.pos, size: ts.shoe.cards.length, cut: ts.shoe.cut } : null,
+      shoe: ts.shoe ? { decks: ts.shoe.decks, dealt: ts.shoe.pos, size: ts.shoe.cards.length, cut: ts.shoe.cut, csm: !!ts.shoe.csm } : null,
       round: roundView(r),
       legal: r ? BJ.legalActions(r, chips) : null,
       free: r ? BJ.freeOffers(r) : null,
@@ -171,7 +177,7 @@
     turn.ts.round = null;
     turn.ts.n++;
     // After settlement, on facts only: XP, quests, promos. Can't touch the round.
-    after(turn, ECON.bjFacts(r, t, TABLE_RULES.bjMinBet));
+    after(turn, ECON.bjFacts(r, FLOOR[t].game, FLOOR[t].min));
   }
 
   function deal(turn, t, req, randInt) {
@@ -190,10 +196,10 @@
         side[k] = sideIn[k];
       }
     }
-    if (!Number.isInteger(bet) || bet < TABLE_RULES.bjMinBet) refuse('bad_bet', `Minimum bet is ${TABLE_RULES.bjMinBet}.`);
+    if (!Number.isInteger(bet) || bet < FLOOR[t].min) refuse('bad_bet', `This table's minimum is ${FLOOR[t].min}.`);
     if (bet % rules.betUnit !== 0) refuse('bad_bet', `Bets must be a multiple of ${rules.betUnit}.`);
-    const limit = limitOf(a);
-    if (Math.max(bet, ...Object.values(side)) > limit) overLimit(a, limit, 'per bet');
+    const limit = tableLimit(a, t);
+    if (Math.max(bet, ...Object.values(side)) > limit) overLimit(a, limit, 'per bet', t);
     const total = bet + Object.values(side).reduce((x, y) => x + y, 0);
     if (a.chips < total) refuse('not_enough_chips', 'Not enough chips for the main bet plus side bets.');
 
@@ -340,7 +346,7 @@
   // pocket, ROULETTE.settle() pays. Nothing waits between requests.
   function rlDeal(turn, t, req, randInt) {
     const w = ROULETTE.WHEELS[RL_TABLES[t]], ts = turn.ts, a = turn.acct;
-    const err = ROULETTE.betError(w, req.bets);
+    const err = ROULETTE.betError(w, req.bets, FLOOR[t].min);
     if (err) refuse(/^That isn't|^Bad bets/.test(err) ? 'bad_request' : 'bad_bet', err);
     const bets = {};
     for (const [id, amt] of Object.entries(req.bets)) if (amt > 0) bets[id] = amt;
@@ -359,7 +365,7 @@
     ts.last = res;
     ts.recent = [res.pocket, ...(ts.recent || [])].slice(0, 20);
     ts.n++;
-    after(turn, ROULETTE.facts(res));
+    after(turn, ROULETTE.facts(res, FLOOR[t].min));
   }
 
   /* -------------------------------------------------------- tournaments -- */

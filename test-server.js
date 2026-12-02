@@ -251,6 +251,34 @@ async function main() {
     report('double click refused; version conflict retries once', f);
   }
 
+  section('the floor: each table enforces its own limits (tables.js floor)');
+  {
+    const f = fail, st = memStore(), ECON = require('./economy.js');
+    await PLAY.handle(st, 'u', { op: 'state' });
+    const w = st.wallets.get('u');
+    w.chips = 100000;
+    let r = await PLAY.handle(st, 'u', { op: 'deal', table: 'bjhi', seq: 0, bet: 50 });
+    ok(!r.ok && r.error === 'bad_bet', 'high limit refuses a bet under its 100 minimum');
+    r = await PLAY.handle(st, 'u', { op: 'deal', table: 'bjlo', seq: 0, bet: 15 });
+    ok(!r.ok && r.error === 'bad_bet', 'low limit (6:5) refuses a bet that is not a multiple of 10');
+    // A Gold player (rank limit 10,000) still can't bet past the low-limit table's 500.
+    w.econ.xp = Array.from({ length: 9 }, (_, i) => ECON.xpToNext(i + 1)).reduce((x, y) => x + y, 0);   // exactly Lv10
+    ok(ECON.levelFromXp(w.econ.xp).level === 10, 'set up a Gold (Lv10) player');
+    r = await PLAY.handle(st, 'u', { op: 'deal', table: 'bjlo', seq: 0, bet: 510 });
+    ok(!r.ok && r.error === 'over_limit' && /maximum is 500/.test(r.message), 'low limit caps at 500 whatever your rank');
+    r = await PLAY.handle(st, 'u', { op: 'deal', table: 'bjhi', seq: 0, bet: 1000 });
+    ok(r.ok, 'high limit takes 1,000 from a Gold player');
+    ok(r.view && r.view.shoe && r.view.shoe.decks === 2 && r.view.shoe.csm === false, 'high limit is a hand-shuffled double deck');
+    r = await PLAY.handle(st, 'u', { op: 'deal', table: 'bjlo', seq: 0, bet: 500 });
+    ok(r.ok && r.view.shoe.csm === true, 'low limit deals from a continuous shuffler');
+    ok(!('cards' in r.view.shoe), 'the shoe view has no cards in it');
+    r = await PLAY.handle(st, 'u', { op: 'deal', table: 'rl_european', seq: 0, bets: { 'straight:17': 10 } });
+    ok(!r.ok && r.error === 'bad_bet' && /25/.test(r.message), 'European wheel refuses a 10-chip spin (25 minimum)');
+    r = await PLAY.handle(st, 'u', { op: 'deal', table: 'rl_american', seq: 0, bets: { 'straight:17': 10 } });
+    ok(r.ok, 'American wheel takes a 10-chip spin (5 minimum)');
+    report('high-limit minimum, low-limit step and 500 max, per-wheel roulette minimums', f);
+  }
+
   section(`fuzz: ${ROUNDS} rounds across both tables`);
   {
     const f = fail, st = memStore(), rnd = mulberry32(12345), randInt = seededInt(777);
@@ -932,6 +960,9 @@ async function main() {
       if (wl.chips < 600) await st.commit('p', wl.version, { chips: wl.chips + 5000, vault: 0, econ: wl.econ, ledger: [{ account: 'chips', amount: 5000, kind: 'quests' }] });
       const bets = {};
       for (let j = 0; j < 1 + ri(3); j++) { const b = w.bets[ri(w.bets.length)]; bets[b.id] = (bets[b.id] || 0) + 5 * (1 + ri(4)); }
+      // Each wheel's own minimum a spin (tables.js floor: 5 American, 25 European).
+      const short = TABLE_RULES.floor[t].min - Object.values(bets).reduce((x, y) => x + y, 0);
+      if (short > 0) { const b = w.bets[ri(w.bets.length)]; bets[b.id] = (bets[b.id] || 0) + short; }
       const r = await PLAY.handle(st, 'p', { op: 'deal', table: t, seq: seq[t], bets }, { randInt: ri });
       if (!r.ok) { ok(false, 'spin refused: ' + r.message); break; }
       seq[t] = r.view.seq;

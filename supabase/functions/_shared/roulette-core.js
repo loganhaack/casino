@@ -99,13 +99,13 @@
     };
   }
   const WHEEL_IDS = Object.keys(WHEELS);
-  const RULES = { minSpin: 5 };   // the table minimum: total chips on a spin
+  const RULES = { minSpin: 5 };   // the default table minimum: total chips on a spin (tables.js floor sets each wheel's)
 
   /** Exact return per chip on a bet: (pays + 1) * covered / pockets - 1. */
   const betReturn = (w, b) => (b.pays + 1) * b.numbers.length / w.pockets - 1;
 
   /** null if `bets` ({ betId: chips }) is a legal spin at wheel w, else a message. */
-  function betError(w, bets) {
+  function betError(w, bets, minSpin = RULES.minSpin) {
     if (!bets || typeof bets !== 'object' || Array.isArray(bets)) return 'Bad bets.';
     let total = 0, n = 0;
     for (const [id, amt] of Object.entries(bets)) {
@@ -114,7 +114,7 @@
       total += amt; if (amt > 0) n++;
     }
     if (!n) return 'Place a bet first.';
-    if (total < RULES.minSpin) return `The table minimum is ${RULES.minSpin} chips a spin.`;
+    if (total < minSpin) return `The table minimum is ${minSpin} chips a spin.`;
     return null;
   }
 
@@ -140,8 +140,8 @@
   }
 
   /** Economy facts about a settled spin (page and server build them here). */
-  function facts(res) {
-    return { game: 'roulette', wagered: res.wagered, minBet: RULES.minSpin, rouletteWin: res.net > 0 };
+  function facts(res, minSpin = RULES.minSpin) {
+    return { game: 'roulette', wagered: res.wagered, minBet: minSpin, rouletteWin: res.net > 0 };
   }
 
   const ROULETTE = { DZ, RED, label, colorOf, ORDER, PAYS, KIND_NAME, WHEELS, WHEEL_IDS, RULES, betReturn, betError, spin, settle, facts };
