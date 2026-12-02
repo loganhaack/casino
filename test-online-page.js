@@ -183,8 +183,10 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
         if (w.chips < 300) {   // top up through a grant so the run continues
           await net.store.commit(USER, w.version, { chips: w.chips + 2000, vault: 0, econ: w.econ,
             ledger: [{ account: 'chips', amount: 2000, kind: 'quests' }] });
-          await P.H.bjDeal();   // stale seq? no: grants don't touch tables. Deal refreshes the wallet.
-          await finish(P, r => BJ.basicStrategy(r, P.H.bankroll()));
+          // The page doesn't see a grant made behind its back until its next reply, and it refuses to
+          // send a deal it thinks it can't afford (below the 100 minimum at bjhi), so hand it the
+          // server's new balance. Grants don't touch tables, so no seq goes stale.
+          P.H.getON().wallet.chips = net.store.wallets.get(USER).chips;
         }
         const before = net.store.wallets.get(USER).chips, rows0 = net.store.ledger.length;
         const r = await playRound(P, rnd);

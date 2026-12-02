@@ -46,7 +46,7 @@
     osc.frequency.setValueAtTime(freq, t);
     if (o.glide) osc.frequency.exponentialRampToValueAtTime(o.glide, t + dur);
     env(g, t, o.vol || 0.4, o.attack || 0.005, dur);
-    osc.connect(g); g.connect(master);
+    osc.connect(g); g.connect(o.out || master);
     osc.start(t); osc.stop(t + dur + 0.05);
   }
   function noise(t, dur, o) {
@@ -57,7 +57,7 @@
     f.frequency.value = o.freq || 2000;
     f.Q.value = o.q || 1;
     env(g, t, o.vol || 0.3, o.attack || 0.002, dur);
-    src.connect(f); f.connect(g); g.connect(master);
+    src.connect(f); f.connect(g); g.connect(o.out || master);
     src.start(t); src.stop(t + dur + 0.05);
   }
   const notes = (t, freqs, step, dur, o) => freqs.forEach((f, i) => tone(t + i * step, f, dur, o));
@@ -107,6 +107,86 @@
     floor: (t) => notes(t, [1318.5, 1568, 2093], 0.12, 0.35, { vol: 0.07 }),
   };
 
+  /* ---------------------------------------------------------- ambient -----
+   * A quiet bed of casino sound for the area you are in: a low crowd murmur
+   * (looped brown noise, slowly breathing) plus distant chip clicks, card
+   * pitches and slot chimes at random moments. Math.random() here only times
+   * decoration; nothing in a game ever reads it. Off with the sound toggle,
+   * paused while the tab is hidden, and never started before the first click
+   * or key press (browsers refuse audio until then). */
+  const AREAS = {   // murmur level; chips / cards / chimes: average events per second
+    floor: { murmur: 0.10, chips: 0.5, cards: 0.25, chimes: 0.45 },
+    pit:   { murmur: 0.11, chips: 0.9, cards: 0.7,  chimes: 0.12 },
+    slots: { murmur: 0.08, chips: 0.1, cards: 0,    chimes: 1.1 },
+  };
+  const TICK = 0.25;   // seconds between scheduling passes
+  let want = null, gestured = false, bus = null, bed = null, timer = null;
+  const hidden = () => !!(root.document && root.document.hidden);
+
+  function startBed() {
+    if (!bus) {
+      const lp = ctx.createBiquadFilter();   // everything ambient sounds a room away
+      lp.type = "lowpass"; lp.frequency.value = 2400;
+      bus = ctx.createGain(); bus.gain.value = 0.5;
+      bus.connect(lp); lp.connect(master);
+    }
+    const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }   // brown noise
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    const lfo = ctx.createOscillator(), depth = ctx.createGain();
+    src.buffer = buf; src.loop = true;
+    f.type = "lowpass"; f.frequency.value = 420; f.Q.value = 0.5;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    lfo.frequency.value = 0.11; depth.gain.value = 0;
+    lfo.connect(depth); depth.connect(g.gain);
+    src.connect(f); f.connect(g); g.connect(bus);
+    src.start(); lfo.start();
+    bed = { src, g, lfo, depth };
+  }
+  function stopBed() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (!bed) return;
+    const b = bed, t = ctx.currentTime;
+    bed = null;
+    b.g.gain.cancelScheduledValues(t); b.depth.gain.cancelScheduledValues(t);
+    b.g.gain.setTargetAtTime(0.0001, t, 0.15); b.depth.gain.setTargetAtTime(0, t, 0.15);
+    b.src.stop(t + 0.8); b.lfo.stop(t + 0.8);
+  }
+  const CHIME = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093];
+  function tick() {
+    const a = AREAS[want];
+    if (!a || !bed || ctx.state !== "running") return;
+    const t0 = ctx.currentTime + 0.05, at = () => t0 + Math.random() * TICK, out = bus;
+    if (Math.random() < a.chips * TICK) {
+      const t = at(), n = 1 + Math.floor(Math.random() * 4);   // a stack being cut or a short riffle of chips
+      for (let i = 0; i < n; i++) noise(t + i * 0.05, 0.035, { freq: 3000 + Math.random() * 800, q: 3, vol: 0.05, out });
+    }
+    if (Math.random() < a.cards * TICK) noise(at(), 0.06, { freq: 1500, q: 0.7, vol: 0.035, out });
+    if (Math.random() < a.chimes * TICK) {
+      const t = at(), k = Math.floor(Math.random() * (CHIME.length - 2));
+      for (let i = 0; i < 3; i++) tone(t + i * 0.11, CHIME[k + i] / (Math.random() < 0.5 ? 2 : 1), 0.4, { vol: 0.02, out });
+    }
+  }
+  function sync() {
+    if (!want || !on || !gestured || hidden()) { if (ctx) stopBed(); return; }
+    if (!audio()) return;
+    if (!bed) startBed();
+    const a = AREAS[want], t = ctx.currentTime;
+    bed.g.gain.cancelScheduledValues(t); bed.depth.gain.cancelScheduledValues(t);
+    bed.g.gain.setTargetAtTime(a.murmur, t, 0.6);
+    bed.depth.gain.setTargetAtTime(a.murmur * 0.35, t, 0.6);
+    if (!timer) timer = setInterval(tick, TICK * 1000);
+  }
+  /** The area whose ambient bed should play: "floor", "pit", "slots", or null for silence. */
+  function ambient(name) { want = AREAS[name] ? name : null; sync(); }
+  if (root.addEventListener && (root.AudioContext || root.webkitAudioContext)) {
+    const first = () => { gestured = true; root.removeEventListener("pointerdown", first, true); root.removeEventListener("keydown", first, true); sync(); };
+    root.addEventListener("pointerdown", first, true);
+    root.addEventListener("keydown", first, true);
+    if (root.document && root.document.addEventListener) root.document.addEventListener("visibilitychange", sync);
+  }
+
   /** Play sound `name` in `delayMs` (arg: extra detail, e.g. win level). */
   function play(name, delayMs, arg) {
     const f = SOUNDS[name];
@@ -116,10 +196,12 @@
   function setOn(v) {
     on = !!v;
     try { if (root.localStorage) root.localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* preference not saved */ }
+    if (!on && ctx) stopBed();
     if (!on && ctx && ctx.suspend) ctx.suspend();
+    if (on) sync();
   }
 
-  const SFX = { play, setOn, isOn: () => on, names: Object.keys(SOUNDS) };
+  const SFX = { play, setOn, ambient, isOn: () => on, names: Object.keys(SOUNDS), areas: Object.keys(AREAS) };
   if (typeof module === 'object' && module.exports) module.exports = SFX;
   else root.SFX = SFX;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

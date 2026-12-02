@@ -344,18 +344,41 @@
   .todo .item2 .tx { flex: 1; min-width: 0; }
   .todo .item2 .tx strong { display: block; }
   .todo .none { font-size: 13px; color: var(--text-dim); }
-  .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
-  .gamecard {
-    border-radius: 12px; padding: 14px; cursor: pointer; border: 1px solid rgba(255,255,255,.1);
-    background: radial-gradient(ellipse at 50% 0%, var(--felt) 0%, var(--felt-dark) 100%);
-    display: flex; flex-direction: column; gap: 6px; text-align: left; color: var(--text); font: inherit;
+  /* The casino floor lobby: one tile per table / wheel / machine, grouped by area. */
+  .lobby { margin-top: 14px; display: flex; flex-direction: column; gap: 16px; }
+  .fl-area > .fl-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 2px 8px; }
+  .fl-area > .fl-head h3 { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--chip); }
+  .fl-area > .fl-head .mine { font: 12px var(--mono); color: var(--text-dim); }
+  .fl-area > .fl-head .mine .win { color: #6fd08c; } .fl-area > .fl-head .mine .lost { color: #f07a6a; }
+  .fl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .fl-tile {
+    position: relative; border-radius: 12px; padding: 0; cursor: pointer; overflow: hidden; text-align: left;
+    border: 1px solid rgba(255,255,255,.1); background: var(--panel); color: var(--text); font: inherit;
+    display: flex; flex-direction: column; transition: border-color .15s, transform .15s;
   }
-  .gamecard:hover { border-color: var(--chip); }
-  .gamecard .nm { font-weight: 700; font-size: 15px; }
-  .gamecard .ed { font: 600 12px var(--mono); color: var(--chip); }
-  .gamecard .ds { font-size: 12px; color: rgba(255,255,255,.65); }
-  .gamecard .mine { font: 12px var(--mono); color: rgba(255,255,255,.55); }
-  .gamecard .go { margin-top: auto; align-self: flex-start; }
+  .fl-tile:hover, .fl-tile:focus-visible { border-color: var(--chip); transform: translateY(-2px); }
+  .fl-tile.here { border-color: rgba(232,197,71,.55); }
+  .fl-art { height: 92px; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 6px; position: relative; }
+  .fl-art.fl-felt { background: radial-gradient(ellipse 120% 140% at 50% -20%, #1b6b55 0%, var(--felt) 45%, var(--felt-dark) 100%); }
+  .fl-art.fl-felt::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -46px; height: 92px; border: 2px solid rgba(232,197,71,.35); border-radius: 50%; }
+  .fl-art.fl-felt.fl-blue { background: radial-gradient(ellipse 120% 140% at 50% -20%, #22558a 0%, #163a63 45%, #0d243f 100%); }
+  .fl-art.fl-felt.fl-red  { background: radial-gradient(ellipse 120% 140% at 50% -20%, #8a2a2a 0%, #5e1b1d 45%, #3a1012 100%); }
+  .fl-art .crd { width: 26px; height: 36px; border-radius: 4px; background: #f6f1e4; box-shadow: 0 2px 4px rgba(0,0,0,.4); position: relative; z-index: 1;
+    font: 700 12px/36px var(--mono); text-align: center; color: #1b1b1b; }
+  .fl-art .crd.r { color: #b3262b; }
+  .fl-art .crd.bk { background: repeating-linear-gradient(45deg, #7a1f2b 0 4px, #8f2633 4px 8px); border: 2px solid #f6f1e4; }
+  .fl-art .wheel { width: 70px; height: 70px; border-radius: 50%; border: 4px solid #6b4a1f; box-shadow: 0 2px 8px rgba(0,0,0,.5); position: relative; z-index: 1; }
+  .fl-art .wheel::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(#d9b45a, #7a5a22); }
+  .fl-art.slot { background: linear-gradient(#2a1f3d, #120d1c); }
+  .fl-art.slot .sym { width: 46px; height: 46px; background: #f4efe2; border-radius: 6px; padding: 3px; box-shadow: inset 0 0 6px rgba(0,0,0,.35); }
+  .fl-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+  .fl-body .nm { font-weight: 700; font-size: 14px; }
+  .fl-body .rm { font-weight: 500; color: var(--text-dim); }
+  .fl-body .lim { font: 600 12px var(--mono); color: var(--chip); }
+  .fl-body .hd { font-size: 12px; color: rgba(255,255,255,.7); }
+  .fl-body .ed { font: 12px var(--mono); color: rgba(255,255,255,.6); margin-top: auto; padding-top: 4px; }
+  .fl-body .ed.worse { color: #f07a6a; }
+  .fl-tag { position: absolute; top: 8px; right: 8px; z-index: 2; font: 700 9px/1 var(--mono); letter-spacing: .06em; padding: 4px 6px; border-radius: 4px; background: rgba(0,0,0,.55); color: var(--chip); }
   .qhard { display: inline-block; font: 700 9px/1 var(--mono); letter-spacing: .08em; color: #1a1205; background: linear-gradient(#ffd977, #e0a92e); border-radius: 3px; padding: 3px 5px; margin-right: 6px; vertical-align: 1px; }
   .mode.tnb { background: linear-gradient(#ffd977, #d99a1e); color: #1a1205; border-color: #f3c95a; font-weight: 700; }
   .tn-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
@@ -499,12 +522,17 @@
     .bell { width: 34px; height: 34px; font-size: 16px; }
     .toasts { left: 12px; right: 12px; bottom: 12px; width: auto; }
     .home-hero { grid-template-columns: 1fr; gap: 8px; }
+    #homeRank { display: none; }   /* the header already shows chips and level; get to the floor sooner */
     .home-hero .big { font-size: 24px; }
-    .games { grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
-    .gamecard { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; }
-    .gamecard .nm { flex: 1 1 60%; }
-    .gamecard .ds { display: none; }
-    .gamecard .go { margin-top: 0; }
+    .lobby { margin-top: 8px; gap: 12px; }
+    .fl-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fl-art { height: 64px; }
+    .fl-art .wheel { width: 50px; height: 50px; }
+    .fl-art.slot .sym { width: 34px; height: 34px; }
+    .fl-art .crd { width: 20px; height: 28px; font-size: 10px; line-height: 28px; }
+    .fl-body { padding: 8px 9px 9px; }
+    .fl-body .nm { font-size: 13px; }
+    .fl-body .hd { font-size: 11px; }
     .rank { flex: 1; min-width: 0; }
     .eventbar { margin: 0 0 8px; padding: 6px 10px; font-size: 12px; }
 
@@ -868,8 +896,8 @@
         <div class="todo" id="homeTodo"></div>
       </div>
     </div>
+    <div class="lobby" id="lobby" aria-label="Casino floor"></div>
     <div class="panel acct" id="homeAccount" style="margin-top:14px"></div>
-    <div class="games" id="homeGames"></div>
     <div class="grid2">
       <div class="panel">
         <h3>Today&rsquo;s quests</h3>
@@ -2662,13 +2690,9 @@ function bjRenderFloor() {
   el.hidden = fam !== 'bj';
   if (el.hidden) return;
   el.innerHTML = BJ_IDS.filter(id => FLOOR[id].game === 'bj').map(id => {
-    const t = BJ_TABLES[id], r = t.rules, f = FLOOR[id];
-    const head = [`${r.decks} deck${r.decks > 1 ? 's' : ''}`, `pays ${r.blackjackPays.join(':')}`, r.hitSoft17 ? 'H17' : 'S17',
-                  r.csm ? 'shuffler' : 'hand-shuffled'].join(' &middot; ');
-    const lim = `${f.min.toLocaleString()} &ndash; ${f.max != null ? f.max.toLocaleString() : 'your limit'}`;
-    const edge = t.edge != null ? `${(100 * t.edge).toFixed(2)}% edge` : 'edge not measured';
-    return `<button data-bjfloor="${id}" class="${id === bjTable ? 'on' : ''}${r.blackjackPays[0] / r.blackjackPays[1] < 1.5 ? ' worse' : ''}">` +
-      `<b>${f.room}</b><span class="lim">${lim}</span><span class="hd">${head}</span><span class="ed">${edge}</span></button>`;
+    const i = bjTileInfo(id);
+    return `<button data-bjfloor="${id}" class="${id === bjTable ? 'on' : ''}${i.worse ? ' worse' : ''}">` +
+      `<b>${FLOOR[id].room}</b><span class="lim">${i.lim}</span><span class="hd">${i.head}</span><span class="ed">${i.edge}</span></button>`;
   }).join('');
 }
 
@@ -2689,6 +2713,9 @@ function showGame(g) {
   $('game-home').hidden = S.game !== 'home';
   if (S.game === 'rewards') econRenderRewards();
   if (S.game === 'home') renderHome();
+  if (typeof SFX === 'object' && SFX.ambient) {   // the floor's background sound follows you between areas
+    SFX.ambient(S.game === 'slots' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'roulette' ? 'pit' : 'floor');
+  }
   const navOn = isBj && FLOOR[S.game].game === 'bj' ? 'bj' : S.game;   // every blackjack table lights "Blackjack"
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.game === navOn));
   if (isBj) {
@@ -2799,25 +2826,120 @@ function econLevelUpNote(e) {
 
 /* ---------- home ---------- */
 
-const HOME_GAMES = [
-  { id: 'tcp', name: 'Three Card Poker', edge: () => `House edge ${(100 * TABLE_RULES.tcpHouseEdge.ante).toFixed(2)}% of the ante (exact)`,
-    ds: 'Beat the dealer\'s three cards. Pair Plus and 6 Card Bonus on the side.',
-    net: () => S.stats.net, n: () => S.stats.hands, unit: 'hands' },
-  { id: 'bj', name: 'Blackjack', edge: () => 'House edge ' + BJ_IDS.filter(t => FLOOR[t].game === 'bj')
-      .map(t => `${(100 * BJ_TABLES[t].edge).toFixed(2)}% ${FLOOR[t].room.toLowerCase()}`).join(', ') + ' with basic strategy',
-    ds: 'Three tables: a main floor 3:2 shoe, a 6:5 low-limit shuffler, a double-deck high-limit pit. Dealer peeks.',
-    net: () => BJ_IDS.filter(t => FLOOR[t].game === 'bj').reduce((a, t) => a + S[t].stats.net, 0),
-    n: () => BJ_IDS.filter(t => FLOOR[t].game === 'bj').reduce((a, t) => a + S[t].stats.rounds, 0), unit: 'rounds' },
-  { id: 'fb', name: 'Free Bet Blackjack', edge: () => `House edge ${(100 * RULES.fbHouseEdge).toFixed(2)}% with its own strategy`,
-    ds: 'Free doubles and splits on the house. Dealer 22 pushes.',
-    net: () => S.fb.stats.net, n: () => S.fb.stats.rounds, unit: 'rounds' },
-  { id: 'roulette', name: 'Roulette', edge: () => 'House edge 5.26% American, 2.70% European (exact)',
-    ds: 'American and European wheels, every bet on a real layout.',
-    net: () => S.rl.stats.net, n: () => S.rl.stats.spins, unit: 'spins' },
-  { id: 'slots', name: 'Slots', edge: () => 'Return ' + SLOTS.MACHINE_IDS.map(k => (100 * SLOTS.PAR[k].rtp).toFixed(2) + '%').join(' / ') + ' (exact)',
-    ds: SLOTS.MACHINE_IDS.map(k => SLOTS.MACHINES[k].name).join(', ') + '. Every reel strip published.',
-    net: () => slotsNet(S), n: () => SLOTS.MACHINE_IDS.reduce((n, k) => n + S.slots.m[k].stats.paid, 0), unit: 'spins' },
+/* ---------- the casino floor (lobby) ----------
+   One tile per table, wheel and machine, grouped by area, each with its
+   stakes, headline rules and house edge. Every figure is read from the same
+   rules and exact/measured numbers the game itself uses (tables.js,
+   SLOTS.PAR, ROULETTE); nothing is typed in twice. Clicking a tile seats you
+   there. Presentation only. */
+
+const pct2 = x => (100 * x).toFixed(2) + '%';
+const limTxt = (min, max) => `${min.toLocaleString()} &ndash; ${max != null ? max.toLocaleString() : 'your limit'}`;
+const netHTML = net => `<span class="${net > 0 ? 'win' : net < 0 ? 'lost' : ''}">${net >= 0 ? '+' : ''}${net.toLocaleString()}</span>`;
+
+/** Stakes, headline rules and edge of one blackjack table (the pit picker and the lobby share it). */
+function bjTileInfo(id) {
+  const t = BJ_TABLES[id], r = t.rules, f = FLOOR[id];
+  const head = [`${r.decks} deck${r.decks > 1 ? 's' : ''}`, `pays ${r.blackjackPays.join(':')}`, r.hitSoft17 ? 'H17' : 'S17',
+                r.csm ? 'shuffler' : 'hand-shuffled'];
+  return { head: head.join(' &middot; '), lim: limTxt(f.min, f.max),
+           edge: t.edge != null ? `${pct2(t.edge)} edge` : 'edge not measured',
+           worse: r.blackjackPays[0] / r.blackjackPays[1] < 1.5 };
+}
+
+/** Exact edge of a roulette wheel: the edge almost every bet has, plus any bet that's worse. */
+function rlWheelEdges(id) {
+  const w = ROULETTE.WHEELS[id], by = {};
+  for (const b of w.bets) { const e = pct2(-ROULETTE.betReturn(w, b)); (by[e] = by[e] || new Set()).add(b.kind); }
+  const ranked = Object.entries(by).sort((a, b) => b[1].size - a[1].size);
+  return `${ranked[0][0]} edge` + ranked.slice(1).map(([e, k]) => ` (${[...k].join(', ')} ${e})`).join('');
+}
+
+const bjSt = id => (online() ? G().ts[id] : S[id]) || {};
+const lobbySlot = k => { const s = online() ? G().slots : S.slots; return (s && s.m && s.m[k]) || {}; };
+const cardsHTML = cs => cs.map(c => c === 'bk' ? '<span class="crd bk"></span>'
+  : `<span class="crd${/[♥♦]/.test(c) ? ' r' : ''}">${c}</span>`).join('');
+
+const LOBBY = [
+  { area: 'Blackjack pit',
+    mine: () => { const ids = BJ_IDS.filter(t => FLOOR[t].game === 'bj');
+      return { n: ids.reduce((a, t) => a + S[t].stats.rounds, 0), net: ids.reduce((a, t) => a + S[t].stats.net, 0), unit: 'rounds' }; },
+    tiles: () => BJ_IDS.filter(id => FLOOR[id].game === 'bj').map(id => {
+      const i = bjTileInfo(id), f = FLOOR[id];
+      return { key: id, name: 'Blackjack', room: f.room, lim: i.lim, head: i.head + ' &middot; dealer peeks',
+        edge: i.edge + ' with basic strategy', worse: i.worse,
+        art: 'fl-felt' + (f.min >= 100 ? ' fl-red' : f.max != null ? ' fl-blue' : ''), cards: ['A♠', 'K♥'],
+        tag: bjSt(id).round ? 'HAND IN PLAY' : '', here: S.bjSeat === id };
+    }) },
+  { area: 'Table games',
+    mine: () => ({ n: S.fb.stats.rounds + S.stats.hands, net: S.fb.stats.net + S.stats.net, unit: 'rounds' }),
+    tiles: () => {
+      const fb = BJ_TABLES.fb, r = fb.rules, tc = TABLE_RULES.tcp;
+      return [
+        { key: 'fb', name: 'Free Bet Blackjack', room: FLOOR.fb.room, lim: limTxt(FLOOR.fb.min, FLOOR.fb.max),
+          head: `${r.decks} decks &middot; free doubles and splits &middot; dealer 22 pushes`,
+          edge: `${pct2(fb.edge)} edge with its strategy &middot; Pot of Gold ${pct2(TABLE_RULES.fbPotOfGoldEdge)}`,
+          art: 'fl-felt', cards: ['10♦', 'bk'], tag: bjSt('fb').round ? 'HAND IN PLAY' : '' },
+        { key: 'tcp', name: 'Three Card Poker', room: 'Main floor', lim: limTxt(tc.minBet, null),
+          head: 'Ante and Play &middot; Pair Plus &middot; 6 Card Bonus',
+          edge: `${pct2(TABLE_RULES.tcpHouseEdge.ante)} of the ante, exact`,
+          art: 'fl-felt fl-blue', cards: ['Q♣', 'J♣', '10♣'] },
+      ];
+    } },
+  { area: 'Roulette',
+    mine: () => ({ n: S.rl.stats.spins, net: S.rl.stats.net, unit: 'spins' }),
+    tiles: () => ROULETTE.WHEEL_IDS.map(id => {
+      const w = ROULETTE.WHEELS[id], f = FLOOR['rl_' + id];
+      return { key: 'rl:' + id, name: w.name.replace(/ \(.*\)$/, '') + ' roulette', room: f.room,
+        lim: `from ${f.min} a spin`, head: `${w.pockets} pockets &middot; ${w.name.replace(/^.*\((.*)\)$/, '$1')}`,
+        edge: rlWheelEdges(id) + ', exact', art: 'fl-felt' + (id === 'european' ? ' fl-red' : ''), wheel: w,
+        here: RLS().wheel === id };
+    }) },
+  { area: 'Slot floor',
+    mine: () => ({ n: SLOTS.MACHINE_IDS.reduce((n, k) => n + S.slots.m[k].stats.paid, 0), net: slotsNet(S), unit: 'spins' }),
+    tiles: () => SLOTS.MACHINE_IDS.map(k => {
+      const m = SLOTS.MACHINES[k], p = SLOTS.PAR[k];
+      return { key: 'slot:' + k, name: m.name, room: '', lim: `from ${SLOTS.totalBet(m, m.kind === 'classic' ? m.bet.min : 1)} a spin`,
+        head: `${slotKindLabel(m)} &middot; wins 1 spin in ${(1 / p.hit).toFixed(1)}${p.sd > 8 ? ' &middot; very volatile' : ''}`,
+        edge: `${(100 * p.rtp).toFixed(2)}% return, exact`, slot: k,
+        tag: lobbySlot(k).free ? 'FREE SPINS' : '', here: SLS().machine === k };
+    }) },
 ];
+
+function lobbyArt(t) {
+  if (t.slot) return `<div class="fl-art slot sl-t-${t.slot}">${SL_PREVIEW[t.slot].map(x => SLOT_ART.html(t.slot, x)).join('')}</div>`;
+  if (t.wheel) {   // the pockets in wheel order (37 is 00), so each wheel looks like itself
+    const n = t.wheel.order.length;
+    const col = p => p === 0 || p === 37 ? '#1f7a3e' : ROULETTE.RED.has(p) ? '#b3262b' : '#151515';
+    const stops = t.wheel.order.map((p, i) => `${col(p)} ${(360 * i / n).toFixed(2)}deg ${(360 * (i + 1) / n).toFixed(2)}deg`).join(',');
+    return `<div class="fl-art ${t.art}"><span class="wheel" style="background:conic-gradient(${stops})"></span></div>`;
+  }
+  return `<div class="fl-art ${t.art}">${cardsHTML(t.cards)}</div>`;
+}
+
+function renderLobby() {
+  SLOT_ART.install();
+  $('lobby').innerHTML = LOBBY.map(a => {
+    const m = a.mine();
+    return `<div class="fl-area"><div class="fl-head"><h3>${a.area}</h3>` +
+      `<span class="mine">${m.n ? `You: ${m.n.toLocaleString()} ${m.unit}, net ${netHTML(m.net)}` : 'Not played yet'}</span></div>` +
+      '<div class="fl-tiles">' + a.tiles().map(t =>
+        `<button class="fl-tile${t.here ? ' here' : ''}" data-lobby="${t.key}">${t.tag ? `<span class="fl-tag">${t.tag}</span>` : ''}${lobbyArt(t)}` +
+        `<span class="fl-body"><span class="nm">${t.name}${t.room ? ` <span class="rm">&middot; ${t.room}</span>` : ''}</span>` +
+        `<span class="lim">${t.lim}</span><span class="hd">${t.head}</span><span class="ed${t.worse ? ' worse' : ''}">${t.edge}</span></span></button>`
+      ).join('') + '</div></div>';
+  }).join('');
+}
+
+/** Take a seat at a lobby tile. A game refuses a switch it can't make right now (mid-spin, free spins elsewhere). */
+function lobbyGo(key) {
+  if (animBusy() || (online() && ON.busy)) return;
+  const [kind, id] = key.split(':');
+  if (kind === 'rl') { rlPickWheel(id); showGame('roulette'); }
+  else if (kind === 'slot') { slotPick(id); showGame('slots'); }
+  else showGame(kind);
+  if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0);
+}
 
 function renderHome() {
   econEnsureQuests();
@@ -2873,13 +2995,7 @@ function renderHome() {
   }
   $('homeTodo').innerHTML = todo.join('');
 
-  $('homeGames').innerHTML = HOME_GAMES.map(g => {
-    const n = g.n(), net = g.net();
-    return `<button class="gamecard" data-go="${g.id}"><span class="nm">${g.name}</span>` +
-      `<span class="ed">${g.edge()}</span><span class="ds">${g.ds}</span>` +
-      `<span class="mine">${n ? `You: ${n.toLocaleString()} ${g.unit}, net <span class="${net > 0 ? 'win' : net < 0 ? 'lost' : 'pushc'}">${net >= 0 ? '+' : ''}${net.toLocaleString()}</span>` : 'Not played yet'}</span>` +
-      `<span class="btn-sm go">Play</span></button>`;
-  }).join('');
+  renderLobby();
 
   const qs = E().quests;
   const rw = ECON.questReward(qs.tier, t);
@@ -5328,15 +5444,23 @@ $('rlChips').onclick = (e) => {
   if (!t) return;
   RLS().chip = +t.dataset.rlchip; save(); if (online()) onSave(); rlRender();
 };
-$('rlWheels').onclick = (e) => {
-  const t = e.target && e.target.closest ? e.target.closest('[data-rlw]') : null;
-  if (!t || animBusy() || (online() && ON.busy) || t.dataset.rlw === RLS().wheel) return;
+/** Move to wheel `w` (chips on the layout go back: nothing is in play between spins). */
+function rlPickWheel(w) {
+  if (!ROULETTE.WHEELS[w] || animBusy() || (online() && ON.busy) || w === RLS().wheel) return;
   const st = RLS();
-  st.wheel = t.dataset.rlw; st.bets = {}; st.lastBets = {}; rlUndoStack = []; rlLastRes = null;
+  st.wheel = w; st.bets = {}; st.lastBets = {}; rlUndoStack = []; rlLastRes = null;
   if (online() && G().rl.recentBy) st.recent = (G().rl.recentBy[st.wheel] || []).slice();
   else if (!online()) st.recent = [];
   $('rlMsg').textContent = '';
   save(); if (online()) onSave(); rlRender();
+}
+$('rlWheels').onclick = (e) => {
+  const t = e.target && e.target.closest ? e.target.closest('[data-rlw]') : null;
+  if (t) rlPickWheel(t.dataset.rlw);
+};
+$('lobby').onclick = (e) => {
+  const t = e.target && e.target.closest ? e.target.closest('[data-lobby]') : null;
+  if (t) lobbyGo(t.dataset.lobby);
 };
 $('rlSpin').onclick = () => rlSpinClick();
 $('rlClear').onclick = () => { if (animBusy()) return; rlUndoStack.push(JSON.stringify(RLS().bets)); RLS().bets = {}; rlDrawChips(); };

@@ -350,6 +350,15 @@ the header, preference in `casino.sound.v1`. The page calls `sfx(name, ms)`,
 which is a no-op without audio (Node harnesses). `bigHit()` is the
 full-screen popup (jackpots, slot wins of 25x+, table wins of 15x+). Both are
 presentation only and run after a result is settled; nothing reads them.
+`SFX.ambient(area)` (`floor` / `pit` / `slots`, or null) is the background
+bed; `showGame()` picks the area. It starts only after the first click or key,
+stops with the toggle, pauses while the tab is hidden; its Math.random() only
+times decoration.
+
+The **lobby** (Home tab, `LOBBY` / `renderLobby()` / `lobbyGo()`) is one tile
+per table, wheel and machine. Every figure on a tile is read from `tables.js`,
+`SLOTS.PAR` and `ROULETTE`, never typed in; a new table or machine shows up by
+adding it there. Lobby CSS uses the `fl-` prefix (`lb-` is the leaderboard's).
 
 ## Roulette
 
@@ -424,7 +433,7 @@ tray); shuffle realism (done: `bjRenderShoe()` draws pos/cut, riffle on a
 new shoe; `csm` rule key in the core, `newShoe()` sets cut 0 so every deal
 reshuffles; the server view sends `csm`); several tables
 per game with their own limits and rules (done: see "The floor" under Blackjack core); a casino floor lobby with ambient
-sound; shared online tables. Full notes in the README roadmap. Dealer tipping
+sound (done: the Home tab, see Sound and celebrations); shared online tables (next). Full notes in the README roadmap. Dealer tipping
 was considered and dropped by the owner.
 
 Ideas the owner hasn't decided on yet: friend lists, more slot machines,
