@@ -350,10 +350,11 @@ the header, preference in `casino.sound.v1`. The page calls `sfx(name, ms)`,
 which is a no-op without audio (Node harnesses). `bigHit()` is the
 full-screen popup (jackpots, slot wins of 25x+, table wins of 15x+). Both are
 presentation only and run after a result is settled; nothing reads them.
-`SFX.ambient(area)` (`floor` / `pit` / `slots`, or null) is the background
-bed: synthesized chatter (formant-filtered "talkers", no audio files) plus
-distant chips, cards and chimes; `showGame()` picks the area. The owner found
-a filtered-noise murmur jarring ("wind"): don't bring one back. It starts only after the first click or key,
+`SFX.ambient(area)` (`floor` / `pit` / `slots`, or null) is the
+background: now and then the games' own chip click, card snap and floor
+chime, quieter and a room away; `showGame()` picks the area. The owner found
+both a synthesized murmur ("wind") and synthesized chatter bad and asked for
+reliable sounds instead of guesses: don't add synthesized voices or noise beds. It starts only after the first click or key,
 stops with the toggle, pauses while the tab is hidden; its Math.random() only
 times decoration.
 

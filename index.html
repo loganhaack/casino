@@ -347,8 +347,8 @@
   /* The casino floor lobby: one tile per table / wheel / machine, grouped by area. */
   .fl-lobby { margin-top: 14px; }
   .fl-map { width: 100%; height: auto; display: block; border-radius: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
-  .fl-zone { fill: rgba(8,10,12,.42); stroke: rgba(232,197,71,.4); stroke-width: 2; stroke-dasharray: 8 6; }
-  .fl-zone.salon { fill: rgba(40,8,12,.55); stroke: rgba(232,197,71,.7); stroke-dasharray: none; }
+  .fl-zone { fill: rgba(6,14,30,.45); stroke: rgba(232,197,71,.4); stroke-width: 2; stroke-dasharray: 8 6; }
+  .fl-zone.salon { fill: rgba(4,10,24,.7); stroke: rgba(232,197,71,.7); stroke-dasharray: none; }
   .fl-zlbl { fill: var(--chip); font: 700 13px var(--mono); letter-spacing: .12em; }
   .fl-lbl { fill: #f1ead7; font: 700 15px system-ui, sans-serif; pointer-events: none; }
   .fl-lbl2 { fill: rgba(241,234,215,.7); font: 500 13px system-ui, sans-serif; pointer-events: none; }
@@ -363,7 +363,7 @@
   .fl-wood { fill: #6b4a1f; stroke: #2a1a0a; stroke-width: 2; }
   .fl-hub { fill: #d9b45a; stroke: #7a5a22; stroke-width: 2; }
   .fl-bankbase { fill: rgba(0,0,0,.45); stroke: rgba(255,255,255,.12); }
-  .fl-roomr { fill: rgba(8,10,12,.6); stroke: rgba(232,197,71,.55); stroke-width: 2; }
+  .fl-roomr { fill: rgba(4,10,24,.65); stroke: rgba(232,197,71,.55); stroke-width: 2; }
   .fl-spot { cursor: pointer; outline: none; }
   .fl-spot .fl-hl { transition: stroke .15s, stroke-width .15s; }
   .fl-spot:hover .fl-hl, .fl-spot:focus-visible .fl-hl, .fl-spot.sel .fl-hl { stroke: #ffd977; stroke-width: 3; }
@@ -2977,8 +2977,8 @@ function renderLobby() {
   for (const a of LOBBY) for (const t of a.tiles()) tiles[t.key] = t;
   const L = FL_LAYOUT[typeof window !== 'undefined' && window.innerWidth < 700 ? 'tall' : 'wide'];
   let svg = '<defs><pattern id="flCarpet" width="36" height="36" patternUnits="userSpaceOnUse">' +
-    '<rect width="36" height="36" fill="#2b1317"/><path d="M18 3 L33 18 L18 33 L3 18 Z" fill="none" stroke="#4a2228" stroke-width="2"/>' +
-    '<circle cx="18" cy="18" r="3" fill="#6b4a1f"/><circle cx="0" cy="0" r="2" fill="#5a2a30"/><circle cx="36" cy="36" r="2" fill="#5a2a30"/></pattern></defs>' +
+    '<rect width="36" height="36" fill="#10223f"/><path d="M18 3 L33 18 L18 33 L3 18 Z" fill="none" stroke="#1a3460" stroke-width="2"/>' +
+    '<circle cx="18" cy="18" r="2.5" fill="#3a5a8c"/><circle cx="0" cy="0" r="2" fill="#1f3b66"/><circle cx="36" cy="36" r="2" fill="#1f3b66"/></pattern></defs>' +
     `<rect width="${L.w}" height="${L.h}" rx="14" fill="url(#flCarpet)"/>`;
   for (const z of L.zones) {
     svg += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="12" class="fl-zone${z.salon ? ' salon' : ''}"/>` +
