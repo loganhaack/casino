@@ -98,7 +98,7 @@ function loadPage(net, storage) {
       addEventListener: () => {}, body: makeEl('body'),
     },
     BJ, ECON: require('./economy.js'), TABLE_RULES: require('./tables.js'), TCP: require('./tcp-core.js'),
-    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'),
+    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'),
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
@@ -106,7 +106,7 @@ function loadPage(net, storage) {
   vm.runInContext(script + `
 ;globalThis.__h = { el: (id) => document.getElementById(id), getS: () => S, getON: () => ON, online, TS, bankroll, showGame, bjDeal, bjAct, onToggle, onRescue,
   acctSignOut, econClaimQuest, econClaimAll, econVault, econBuy, econEquip, econSpinClick, econUnclaimed, E,
-  TCPS, onTcpDeal, onTcpAct, deal, resolve, getPhase: () => phase,
+  TCPS, onTcpDeal, onTcpAct, deal, resolve, getPhase: () => phase, PGS, pgDeal, pgSet, setPgLow: (l) => { pgLow = l; },
   SLS, slotST, slotPick, onSlotSpin, slotSpin, setAnimUntil: (v) => { animUntil = v; },
   getLB: () => LB, lbLoad, lbCard, RLS, onRlSpin, rlSpin,
   tnSet, tnOn, G, tnLoadBoard, tnClaim, getTNB: () => TNB, tnRender,
@@ -302,6 +302,57 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     P.H.onToggle();
     ok(P.H.online() && P.H.bankroll() === net.store.wallets.get(USER).chips, 'back online: server chips intact');
     report(`${N} online hands: page and server agree every hand, dealer never in the page early; reload resumes; offline poker unaffected`, f);
+  }
+
+  console.log('\npai gow online');
+  {
+    const f = fail, rnd = mulberry32(17), N = Math.max(200, ROUNDS >> 3);
+    const PAIGOW = require('./paigow-core.js');
+    const S0 = P.H.getS().chips, L0 = JSON.stringify(P.H.getS().econ.ledger);
+    P.H.showGame('pg');
+    const T = P.H.PGS();
+    ok(T === P.H.getON().pg, 'Pai Gow uses the online state');
+    for (let i = 0; i < N; i++) {
+      const w = net.store.wallets.get(USER);
+      if (w.chips < 600) {
+        await net.store.commit(USER, w.version, { chips: w.chips + 2000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 2000, kind: 'quests' }] });
+        P.H.getON().wallet.chips = net.store.wallets.get(USER).chips;
+      }
+      T.bets = { ante: 20 * (1 + Math.floor(rnd() * 5)), bonus: rnd() < 0.5 ? 0 : 5, hedge: rnd() < 0.5 ? 0 : 5 };
+      const before = net.store.wallets.get(USER).chips, rows0 = net.store.ledger.length;
+      await P.H.pgDeal();
+      const r = P.H.getON().pg.round;
+      if (!r) { ok(false, 'online deal refused'); break; }
+      ok(r.player.length === 7 && r.dealer.length === 7 && r.dealer.every(c => c === null), 'seven cards; dealer hidden in the page mid-hand');
+      if (rnd() < 0.3) { const legal = PAIGOW.splits(r.player).filter(s => s.ok); P.H.setPgLow(legal[Math.floor(rnd() * legal.length)].low.slice()); }
+      await P.H.pgSet();
+      const last = P.H.getON().pg.last, after = net.store.wallets.get(USER).chips;
+      ok(last && !P.H.getON().pg.round && last.dealer.every(c => c !== null), 'settled hand shown in full');
+      const extra = net.store.ledger.slice(rows0).filter(x => x.account === 'chips' && x.kind !== 'bet' && x.kind !== 'payout').reduce((a, x) => a + x.amount, 0);
+      ok(after - before === last.result.net + extra, `server moved ${after - before}, page shows net ${last.result.net} + grants ${extra}`);
+      ok(P.H.bankroll() === after && after === net.store.ledgerSum(USER), 'page bankroll == server == ledger');
+      ok(P.H.getS().chips === S0, 'browser chips untouched');
+    }
+    ok(T.stats.hands === N, `page stats counted ${T.stats.hands} of ${N} hands`);
+    ok(JSON.stringify(P.H.getS().econ.ledger) === L0, 'browser ledger untouched');
+    const leak = net.responses.some(res => {
+      const vs = res.tables ? [res.tables.pg] : res.table === 'pg' && res.view ? [res.view] : [];
+      return vs.some(v => v && v.round && v.round.dealer.some(c => c !== null));
+    });
+    ok(!leak, 'no server response carried a dealer card before the hand was set');
+    // Reload in the middle of a hand: the server still has it, dealer still hidden.
+    T.bets = { ante: 20, bonus: 0, hedge: 0 };
+    await P.H.pgDeal();
+    const mid = P.H.getON().pg.round;
+    const P2 = loadPage(net, storage);
+    await tick();
+    P2.H.showGame('pg');
+    const r2 = P2.H.getON().pg.round;
+    ok(mid && r2 && JSON.stringify(r2.player) === JSON.stringify(mid.player) && r2.dealer.every(c => c === null), 'reloaded page resumes the same hand');
+    await P2.H.pgSet();
+    ok(!P2.H.getON().pg.round && net.store.wallets.get(USER).chips === net.store.ledgerSum(USER), 'setting after reload settles; ledger identity');
+    P = P2;
+    report(`${N} online Pai Gow hands: page and server agree every hand, dealer never in the page early; reload resumes`, f);
   }
 
   console.log('\nslots online');

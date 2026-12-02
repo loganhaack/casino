@@ -39,11 +39,12 @@
       require('../_shared/tcp-core.js'),
       require('../_shared/slots-core.js'),
       require('../_shared/jackpot.js'),
-      require('../_shared/roulette-core.js'));
+      require('../_shared/roulette-core.js'),
+      require('../_shared/paigow-core.js'));
   } else {
-    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE);
+    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE, root.PAIGOW);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE, PAIGOW) {
   'use strict';
 
   /** Online tables. Same rules objects the page builds (BJ_TABLES). */
@@ -62,8 +63,9 @@
   /** Roulette wheels: one table each. */
   const RL_TABLES = { rl_american: 'american', rl_european: 'european' };
   const isRoulette = (t) => t in RL_TABLES;
-  /** Every online table: the blackjack tables above, Three Card Poker, the slots, roulette. */
-  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
+  /** Every online table: the blackjack tables above, Three Card Poker, Pai Gow, the slots, roulette. */
+  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', 'pg', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
+  const PG_RULES = PAIGOW.checkRules(TABLE_RULES.paigow);
   const SIDE_KEYS = Object.keys(BJ.SIDE_BETS);
   const ACTIONS = ['insure', 'decline', 'hit', 'stand', 'double', 'split'];
   const TCP_ACTIONS = ['play', 'fold'];
@@ -132,8 +134,17 @@
     return v;
   }
 
+  /** A Pai Gow hand as the player may see it: the dealer's seven cards hidden until it is settled. */
+  function pgRoundView(r) {
+    if (!r) return null;
+    const v = clone(r);
+    if (r.phase !== 'done') v.dealer = r.dealer.map(() => null);
+    return v;
+  }
+
   function tableView(ts, chips, t) {
     const r = ts.round;
+    if (t === 'pg') return { seq: ts.seq, rounds: ts.n, round: pgRoundView(r), last: pgRoundView(ts.last) };
     // A slot table holds no secret: the next spin isn't decided until it's played.
     if (isSlot(t)) return { seq: ts.seq, rounds: ts.n, free: ts.free || null, last: ts.last || null };
     // Neither does a roulette wheel: the pocket is drawn when the bets are in.
@@ -289,6 +300,56 @@
     ts.n++;
     // After settlement, on facts only: XP, quests, promos. Can't touch the hand.
     after(turn, TCP.facts(res, r.bets, TABLE_RULES.tcp.minBet));
+  }
+
+  /* ----------------------------------------------------------- pai gow -- */
+
+  // A fresh 53-card deck every hand (PAIGOW.dealHand). Deal takes the bets
+  // and shows the player their seven cards; act is the player's split, which
+  // must be exactly their cards with the high hand outranking the low, and
+  // PAIGOW.settle() pays it (the dealer sets by the house way inside settle).
+
+  function pgDeal(turn, req, randInt) {
+    const ts = turn.ts, a = turn.acct;
+    if (ts.round) refuse('round_in_progress', 'Set the hand you have first.');
+    const b = req.bets;
+    if (!b || typeof b !== 'object' || Array.isArray(b)) refuse('bad_request', 'Bad bets.');
+    if (Object.keys(b).some(k => !PAIGOW.BET_KEYS.includes(k))) refuse('bad_request', 'Unknown bet.');
+    const bets = { ante: b.ante || 0, bonus: b.bonus || 0, hedge: b.hedge || 0 };
+    const err = PAIGOW.betError(bets, PG_RULES);
+    if (err) refuse('bad_bet', err);
+    const limit = limitOf(a);
+    if (Math.max(bets.ante, bets.bonus, bets.hedge) > limit) overLimit(a, limit, 'per bet');
+    const stake = bets.ante + bets.bonus + bets.hedge;
+    if (a.chips < stake) refuse('not_enough_chips', 'Not enough chips.');
+    const { player, dealer } = PAIGOW.dealHand(randInt || BJ.cryptoRandInt);
+    turn.ref = `pg:${ts.n + 1}`;
+    ts.round = { bets, player, dealer, wagered: stake, phase: 'set' };
+    ts.last = null;
+    a.rows.push({ account: 'chips', amount: -stake, kind: 'bet', table_id: 'pg', ref: turn.ref });
+    a.chips -= stake;
+  }
+
+  function pgAct(turn, req) {
+    const ts = turn.ts, r = ts.round, a = turn.acct;
+    if (!r) refuse('no_round', 'There is no hand in progress.');
+    const isCards = (x, n) => Array.isArray(x) && x.length === n && x.every(c => Number.isInteger(c));
+    if (!isCards(req.high, 5) || !isCards(req.low, 2)) refuse('bad_request', 'Send a five-card high hand and a two-card low hand.');
+    if (!PAIGOW.sameCards(req.high.concat(req.low), r.player)) refuse('bad_request', 'Those aren\'t your cards.');
+    if (!PAIGOW.validSplit(req.high, req.low)) refuse('foul', 'Your high hand must outrank your low hand.');
+    turn.ref = `pg:${ts.n + 1}`;
+    const split = { high: req.high.slice(), low: req.low.slice() };
+    const res = PAIGOW.settle(r.bets, split, r.dealer, PG_RULES);
+    if (res.stake !== r.wagered) throw new Error('pg: stake does not match chips taken');
+    if (res.returned > 0) {
+      a.rows.push({ account: 'chips', amount: res.returned, kind: 'payout', table_id: 'pg', ref: turn.ref });
+      a.chips += res.returned;
+    }
+    ts.last = Object.assign({}, r, { split, phase: 'done', result: res });
+    ts.round = null;
+    ts.n++;
+    // After settlement, on facts only: XP, quests, promos. Can't touch the hand.
+    after(turn, PAIGOW.facts(res, r.bets, PG_RULES.minBet));
   }
 
   /* ------------------------------------------------------------- slots -- */
@@ -624,6 +685,9 @@
           } else if (t === 'tcp') {
             if (req.op === 'deal') tcpDeal(turn, req, randInt);
             else tcpAct(turn, req);
+          } else if (t === 'pg') {
+            if (req.op === 'deal') pgDeal(turn, req, randInt);
+            else pgAct(turn, req);
           } else if (req.op === 'deal') deal(turn, t, req, randInt);
           else act(turn, t, req, randInt);
           turn.ts.seq++;
@@ -736,5 +800,5 @@
   }
 
 
-  return { handle, TABLES, TABLE_IDS, SLOT_TABLES, RL_TABLES, roundView, tcpRoundView, tableView, rankOf, PlayError };
+  return { handle, TABLES, TABLE_IDS, SLOT_TABLES, RL_TABLES, roundView, tcpRoundView, pgRoundView, tableView, rankOf, PlayError };
 });

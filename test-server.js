@@ -28,6 +28,7 @@ const BJ = require('./blackjack-core.js');
 const TABLE_RULES = require('./tables.js');
 const PLAY = require('./supabase/functions/play/logic.js');
 const TCP = require('./tcp-core.js');
+const PAIGOW = require('./paigow-core.js');
 const SLOTS = require('./slots-core.js');
 const JACKPOT = require('./jackpot.js');
 const ROULETTE = require('./roulette-core.js');
@@ -162,8 +163,8 @@ function checkView(res, label) {
   ok(!/"pos"/.test(json), label + ': shoe position object was sent');
   const views = res.tables ? Object.values(res.tables) : res.view ? [res.view] : [];
   for (const v of views) {
-    if (v.round && v.round.bets) {        // Three Card Poker: no dealer card shows before the hand ends
-      ok(v.round.dealer.length === 3 && v.round.dealer.every(c => c === null), label + ': TCP dealer card visible mid-hand');
+    if (v.round && v.round.bets) {        // Three Card Poker / Pai Gow: no dealer card shows before the hand ends
+      ok([3, 7].includes(v.round.dealer.length) && v.round.dealer.every(c => c === null), label + ': TCP / Pai Gow dealer card visible mid-hand');
     } else if (v.round && v.round.phase !== 'done') {
       ok(v.round.dealer.length === 2 && v.round.dealer[1] === null, label + ': hole card visible mid-round');
     }
@@ -727,6 +728,113 @@ async function main() {
     ok(lv1.every((x, i) => x === direct[i]), 'server hands identical to TCP.dealHand + TCP.settle driven directly');
     ok(lv1.every((x, i) => x === diamond[i]), 'Lv1 with 1,000 and Diamond with 200,000 got different hands');
     report('300 hands: same cards and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
+  }
+
+
+  section('pai gow');
+  {
+    const f = fail, st = memStore();
+    await PLAY.handle(st, 'u', { op: 'state' });
+    const deal = (bets, o) => PLAY.handle(st, 'u', Object.assign({ op: 'deal', table: 'pg', seq: 0, bets }, o || {}));
+    const cases = [
+      [{ ante: 10 }, 'bad_bet'], [{ ante: 30 }, 'bad_bet'], [{ ante: 0, bonus: 5 }, 'bad_bet'], [{ ante: 20, bonus: 3 }, 'bad_bet'],
+      [{ ante: '20' }, 'bad_bet'], [{ ante: 20, pp: 5 }, 'bad_request'], [[20], 'bad_request'], [null, 'bad_request'],
+      [{ ante: 520 }, 'over_limit'], [{ ante: 500, bonus: 500, hedge: 5 }, 'not_enough_chips'],
+    ];
+    for (const [b, code] of cases) {
+      const r = await deal(b);
+      ok(!r.ok && r.error === code, `pg deal ${JSON.stringify(b)} should be ${code}, got ${r.error}`);
+    }
+    ok((await PLAY.handle(st, 'u', { op: 'act', table: 'pg', seq: 0, high: [0, 1, 2, 3, 4], low: [5, 6] })).error === 'no_round', 'act with no hand refused');
+    ok(st.ledger.length === 1 && st.wallets.get('u').chips === 1000, 'refused requests wrote nothing');
+    let r = await deal({ ante: 100, bonus: 10, hedge: 5 });
+    ok(r.ok && r.view.round && r.view.round.player.length === 7, 'deal shows seven cards');
+    checkView(r, 'pg deal');
+    const st0 = await PLAY.handle(st, 'u', { op: 'state' });
+    checkView(st0, 'state mid-hand');
+    ok(st0.tables.pg.round.dealer.every(c => c === null), 'state hides the dealer mid-hand');
+    ok(st.wallets.get('u').chips === 1000 - 115 && st.wallets.get('u').chips === st.ledgerSum('u'), 'stake taken at the deal');
+    const mine = r.view.round.player, seq = r.view.seq;
+    const act = (high, low) => PLAY.handle(st, 'u', { op: 'act', table: 'pg', seq, high, low });
+    const other = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 52].find(c => !mine.includes(c));
+    ok((await act(mine.slice(0, 5), [mine[5], other])).error === 'bad_request', 'a card that isn\'t yours is refused');
+    ok((await act(mine.slice(0, 4), mine.slice(4))).error === 'bad_request', 'a four-card high hand is refused');
+    ok((await act(mine.slice(0, 5), [mine[5], mine[5]])).error === 'bad_request', 'a duplicated card is refused');
+    const foul = PAIGOW.splits(mine).find(sp => !sp.ok);
+    if (foul) ok((await act(foul.high, foul.low)).error === 'foul', 'a fouled hand (low outranks high) is refused');
+    const d2 = await deal({ ante: 20 }, { seq });
+    ok(!d2.ok && d2.error === 'round_in_progress', 'second deal mid-hand refused');
+    const hw = PAIGOW.houseWay(mine);
+    const done = await act(hw.high, hw.low);
+    ok(done.ok && !done.view.round && done.view.last.dealer.every(c => c !== null), 'a legal split settles and reveals the dealer');
+    ok(st.wallets.get('u').chips === st.ledgerSum('u'), 'ledger identity after settling');
+    report('validation, hidden dealer, only your cards, fouls refused', f);
+  }
+  {
+    const f = fail, st = memStore(), rnd = mulberry32(77), randInt = seededInt(4242);
+    const N = Math.max(1500, ROUNDS >> 1);
+    let seq = 0, net = 0;
+    await PLAY.handle(st, 'p', { op: 'state' });
+    for (let i = 0; i < N; i++) {
+      const w = st.wallets.get('p');
+      if (w.chips < 600) await st.commit('p', w.version, { chips: w.chips + 5000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 5000, kind: 'quests' }] });
+      const bets = { ante: 20 * (1 + Math.floor(rnd() * 10)), bonus: rnd() < 0.5 ? 0 : 5 * (1 + Math.floor(rnd() * 4)), hedge: rnd() < 0.5 ? 0 : 5 };
+      let r = await PLAY.handle(st, 'p', { op: 'deal', table: 'pg', seq, bets }, { randInt });
+      if (!r.ok) { ok(false, 'pg deal refused: ' + r.message); break; }
+      checkView(r, 'pg deal');
+      seq = r.view.seq;
+      // the player's own choice: usually the house way, sometimes any other legal split
+      const cards = r.view.round.player, legal = PAIGOW.splits(cards).filter(sp => sp.ok);
+      const sp = rnd() < 0.7 ? PAIGOW.houseWay(cards) : legal[Math.floor(rnd() * legal.length)];
+      r = await PLAY.handle(st, 'p', { op: 'act', table: 'pg', seq, high: sp.high, low: sp.low }, { randInt });
+      if (!r.ok) { ok(false, 'pg act refused: ' + r.message); break; }
+      checkView(r, 'pg act');
+      seq = r.view.seq;
+      const last = r.view.last;
+      const again = PAIGOW.settle(last.bets, last.split, last.dealer, TABLE_RULES.paigow);
+      ok(JSON.stringify(again) === JSON.stringify(last.result), 'server result == PAIGOW.settle on the same cards');
+      net += last.result.net;
+      const wc = st.wallets.get('p').chips;
+      ok(wc === st.ledgerSum('p'), 'chips == sum(ledger)');
+      const grants = st.ledger.filter(x => x.user === 'p' && x.account === 'chips' && !['opening', 'bet', 'payout'].includes(x.kind)).reduce((a, x) => a + x.amount, 0);
+      ok(wc === TABLE_RULES.startingChips + grants + net, 'chips == opening + grants + game net');
+      if (fail - f > 20) break;
+    }
+    const games = st.ledger.filter(x => x.user === 'p' && x.table_id === 'pg' && (x.kind === 'bet' || x.kind === 'payout')).reduce((a, x) => a + x.amount, 0);
+    ok(games === net, 'pg bet + payout rows == sum of hand nets');
+    report(`fuzz: ${N} hands, ledger identity every request, result == PAIGOW.settle, dealer never sent early`, f);
+  }
+  {
+    // Same game as the page; and the deal is indifferent to who you are (hard rule 2).
+    const f = fail;
+    async function serverHands(xp, chips) {
+      const st = memStore();
+      await PLAY.handle(st, 'u', { op: 'state' });
+      const w = st.wallets.get('u');
+      await st.commit('u', w.version, { chips, vault: 0, econ: Object.assign(w.econ, { xp }), ledger: chips !== w.chips ? [{ account: 'chips', amount: chips - w.chips, kind: 'quests' }] : [] });
+      const ri = seededInt(9090), out = [];
+      let seq = 0;
+      for (let i = 0; i < 200; i++) {
+        let r = await PLAY.handle(st, 'u', { op: 'deal', table: 'pg', seq, bets: { ante: 20, bonus: 5, hedge: 5 } }, { randInt: ri });
+        seq = r.view.seq;
+        const sp = PAIGOW.houseWay(r.view.round.player);
+        r = await PLAY.handle(st, 'u', { op: 'act', table: 'pg', seq, high: sp.high, low: sp.low }, { randInt: ri });
+        seq = r.view.seq;
+        out.push(JSON.stringify([r.view.last.player, r.view.last.dealer, r.view.last.result.net]));
+        const w2 = st.wallets.get('u');
+        if (w2.chips < 200) await st.commit('u', w2.version, { chips: w2.chips + 1000, vault: 0, econ: w2.econ, ledger: [{ account: 'chips', amount: 1000, kind: 'quests' }] });
+      }
+      return out;
+    }
+    const ri = seededInt(9090), direct = [];
+    for (let i = 0; i < 200; i++) {
+      const { player, dealer } = PAIGOW.dealHand(ri);
+      direct.push(JSON.stringify([player, dealer, PAIGOW.settle({ ante: 20, bonus: 5, hedge: 5 }, PAIGOW.houseWay(player), dealer, TABLE_RULES.paigow).net]));
+    }
+    const lv1 = await serverHands(0, 1000), diamond = await serverHands(500000, 200000);
+    ok(lv1.every((x, i) => x === direct[i]), 'server hands identical to PAIGOW.dealHand + settle driven directly');
+    ok(lv1.every((x, i) => x === diamond[i]), 'Lv1 with 1,000 and Diamond with 200,000 got different hands');
+    report('200 hands: same cards and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
   }
 
   section('slots');

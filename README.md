@@ -25,6 +25,9 @@ which means you can verify it exactly rather than estimate it.
 | `test-economy.js` | Wheel fairness, quests/events, ledger reconciliation, and the deal-is-indifferent-to-who-you-are test. |
 | `test-blackjack-payouts.js` | Drives the real page code: chip accounting, house edge, live-dealer chi-square. |
 | `expected.json` | Written by `enumerate.js`. Your chi-square reference. |
+| `paigow-core.js` | Pai Gow Poker: joker deck, hand values, house way, settlement. Loaded by the game, the harnesses and the server. |
+| `enumerate-paigow.js` | Every seven-card hand: 52-card textbook counts, then all 154,143,080 joker-deck hands for the exact side-bet edges. |
+| `test-paigow.js` | Joker rules, evaluator cross-checks, house way on 1M hands, settlement, simulated ante edge, real page accounting. |
 
 ## Running it
 
@@ -68,6 +71,19 @@ matches the published figure exactly.
 those numbers, that the bankroll moves by exactly the tracked net (no chip
 leaks), and that correct Q-6-4 strategy genuinely beats never folding
 (2.02% vs 4.06%).
+
+## Pai Gow Poker: verified numbers
+
+`enumerate-paigow.js` walks every seven-card hand. On a plain deck its counts
+match the textbook seven-card table exactly (e.g. 4,324 royal flushes,
+37,260 straight flushes, 224,848 quads of 133,784,560); then it walks all
+154,143,080 hands of the joker deck.
+
+| Bet | House edge | How |
+|---|---|---|
+| Ante (5% commission, house way vs house way) | 2.68% | 200M simulated rounds: 2.6848% +/- 0.0053% |
+| Seven-Card Bonus | 7.2688% | exact |
+| Pai Gow Hedge | 6.3842% | exact |
 
 ## Blackjack: verified numbers
 

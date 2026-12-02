@@ -382,6 +382,22 @@
   .fl-card2 .ed { font: 12px var(--mono); color: rgba(255,255,255,.65); }
   .fl-card2 .ed.worse { color: #f07a6a; }
   .fl-badge { font: 700 9px/1 var(--mono); padding: 3px 5px; border-radius: 4px; background: rgba(232,197,71,.15); color: var(--chip); vertical-align: 2px; }
+  .pg-hands { display: flex; gap: 18px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+  .pg-hand { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .pg-hl { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+  .pg-low { padding-left: 14px; border-left: 1px dashed rgba(232,197,71,.35); }
+  .pg-hand .cards { min-height: 0; }
+  .pg-hand .card + .card { margin-left: -18px; }
+  .card.pick { cursor: pointer; transition: transform .12s; }
+  .card.pick:hover, .card.pick:focus-visible { transform: translateY(-6px); outline: none; box-shadow: 0 0 0 2px var(--chip); }
+  .card.joker { color: #6b3fa0; background: linear-gradient(160deg, #fff 0%, #f3eaff 100%); }
+  .card.joker .r { font-size: 15px; letter-spacing: -.5px; }
+  .pg-tag:empty { display: none; }
+  .pg-tag { font: 700 10px var(--mono); padding: 1px 5px; border-radius: 4px; margin-left: 4px; text-transform: none; letter-spacing: 0; }
+  .pg-tag.win { background: rgba(111,208,140,.2); color: #6fd08c; } .pg-tag.lost { background: rgba(240,122,106,.18); color: #f07a6a; }
+  .pg-rules p { font-size: 13px; color: var(--text-dim); margin: 0 0 10px; }
+  .pg-rules table { font-size: 13px; }
+  .pg-hw { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-dim); display: grid; gap: 4px; }
   .tn-claim { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(232,197,71,.5); background: rgba(232,197,71,.08); display: flex; flex-direction: column; gap: 8px; }
   .tn-claim .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .qhard { display: inline-block; font: 700 9px/1 var(--mono); letter-spacing: .08em; color: #1a1205; background: linear-gradient(#ffd977, #e0a92e); border-radius: 3px; padding: 3px 5px; margin-right: 6px; vertical-align: 1px; }
@@ -851,6 +867,7 @@
       <button data-game="home">Home</button>
       <button data-game="tcp"><span class="long">Three Card Poker</span><span class="short">Poker</span></button>
       <button data-game="bj">Blackjack</button>
+      <button data-game="pg">Pai Gow</button>
       <button data-game="fb">Free Bet</button>
       <button data-game="roulette">Roulette</button>
       <button data-game="slots">Slots</button>
@@ -1241,6 +1258,47 @@
   </div>
   </section>
 
+  <!-- ===================== PAI GOW POKER ===================== -->
+  <section id="game-pg" hidden>
+  <div class="felt pg-felt">
+    <div class="seat">
+      <div class="seat-label">Dealer</div>
+      <div class="pg-hands">
+        <div class="pg-hand"><div class="pg-hl">High <span class="pg-tag" id="pgDHighTag"></span></div><div class="cards" id="pgDHigh"></div><div class="handname" id="pgDHighName"></div></div>
+        <div class="pg-hand pg-low"><div class="pg-hl">Low <span class="pg-tag" id="pgDLowTag"></span></div><div class="cards" id="pgDLow"></div><div class="handname" id="pgDLowName"></div></div>
+      </div>
+    </div>
+    <div class="seat">
+      <div class="seat-label">You</div>
+      <div class="pg-hands">
+        <div class="pg-hand"><div class="pg-hl">High hand (5) <span class="pg-tag" id="pgPHighTag"></span></div><div class="cards" id="pgPHigh"></div><div class="handname" id="pgPHighName"></div></div>
+        <div class="pg-hand pg-low"><div class="pg-hl">Low hand (2) <span class="pg-tag" id="pgPLowTag"></span></div><div class="cards" id="pgPLow"></div><div class="handname" id="pgPLowName"></div></div>
+      </div>
+    </div>
+    <div class="bets">
+      <div class="betbox" id="pgbox-ante"><div class="name">Ante</div><div class="val" id="pgbet-ante">0</div><div class="res" id="pgres-ante"></div>
+        <div class="adj"><button data-pgbet="ante" data-d="-1">&minus;</button><button data-pgbet="ante" data-d="1">+</button></div></div>
+      <div class="betbox" id="pgbox-bonus"><div class="name">Seven-Card Bonus</div><div class="val" id="pgbet-bonus">0</div><div class="res" id="pgres-bonus"></div>
+        <div class="adj"><button data-pgbet="bonus" data-d="-1">&minus;</button><button data-pgbet="bonus" data-d="1">+</button></div></div>
+      <div class="betbox" id="pgbox-hedge"><div class="name">Pai Gow Hedge</div><div class="val" id="pgbet-hedge">0</div><div class="res" id="pgres-hedge"></div>
+        <div class="adj"><button data-pgbet="hedge" data-d="-1">&minus;</button><button data-pgbet="hedge" data-d="1">+</button></div></div>
+    </div>
+    <div class="rail" id="pgRail"></div>
+    <div class="actions">
+      <button id="pgDeal">Deal</button>
+      <button id="pgHouse" class="ghost" hidden>House way</button>
+      <button id="pgSet" hidden>Set hand</button>
+    </div>
+    <div class="msg" id="pgMsg">Place your ante and deal.</div>
+    <div class="hint" id="pgHint"></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>Session &mdash; observed vs. exact</h3><table id="pgStats"></table></div>
+    <div class="panel"><h3>Hand log</h3><div class="log" id="pgLog"></div></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>Rules, paytables and the house way</h3><div id="pgRules" class="pg-rules"></div></div>
+  </section>
+
   <footer>
     Shuffle: Fisher&ndash;Yates over <code>crypto.getRandomValues</code>, rejection-sampled.
     Blackjack keys: <kbd>H</kbd>it <kbd>S</kbd>tand <kbd>D</kbd>ouble s<kbd>P</kbd>lit <kbd>Enter</kbd> deal.
@@ -1316,6 +1374,7 @@
 <script src="jackpot.js"></script>
 <!-- Roulette: wheels, every legal bet, spin and settle (one copy, shared with the tests and the server). -->
 <script src="roulette-core.js"></script>
+<script src="paigow-core.js"></script>
 <!-- Sound effects, synthesized (no files). Presentation only. -->
 <script src="sound.js"></script>
 <!-- Economy (ranks, wheels, quests, events, shop). Grants chips only; never
@@ -1433,6 +1492,7 @@ const blankState = () => ({
   bjlo: blankBj(),               // low limit (6:5, continuous shuffler)
   bjhi: blankBj(),               // high limit (double deck)
   fb: blankBj(),                 // Free Bet blackjack table (same shape)
+  pg: blankPg(),                 // Pai Gow: bets, the hand being set (persisted), stats
   bjSeat: 'bj',                  // the blackjack table the Blackjack tab returns to
   econ: blankEcon(),
 });
@@ -1477,14 +1537,14 @@ function blankBj() {
 
 /** Sum of every game's tracked net result. */
 function gameNets(s) {
-  return s.stats.net + s.bj.stats.net + s.fb.stats.net + slotsNet(s) + s.rl.stats.net;
+  return s.stats.net + BJ_IDS.reduce((n, t) => n + s[t].stats.net, 0) + slotsNet(s) + s.rl.stats.net + (s.pg ? s.pg.stats.net : 0);
 }
 
 /** Chips already taken from the bankroll for rounds that haven't settled. */
 function chipsInPlay(s) {
   return (s.tcpRound ? s.tcpRound.stake : 0) +
-         (s.bj.round ? s.bj.round.wagered : 0) +
-         (s.fb.round ? s.fb.round.wagered : 0);
+         BJ_IDS.reduce((n, t) => n + (s[t].round ? s[t].round.wagered : 0), 0) +
+         (s.pg && s.pg.round ? s.pg.round.stake : 0);
 }
 
 /**
@@ -1519,6 +1579,8 @@ function load() {
         if (!hadMainNet) s[k].stats.mainNet = s[k].stats.net;
       }
       s.slots = mergeSlots(parsed.slots);
+      s.pg = Object.assign(blankPg(), parsed.pg || {});
+      s.pg.stats = Object.assign(blankPg().stats, (parsed.pg || {}).stats || {});
       s.rl = Object.assign(blankRl(), parsed.rl || {});
       s.rl.stats = Object.assign(blankRl().stats, (parsed.rl || {}).stats || {});
       const e = blankEcon();
@@ -2695,10 +2757,12 @@ function bjRenderFloor() {
 }
 
 function showGame(g) {
-  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney'].includes(g) ? g : 'tcp';
+  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney', 'pg'].includes(g) ? g : 'tcp';
   const isBj = !!BJ_TABLES[S.game];
   $('game-bj').hidden = !isBj;
   $('game-tcp').hidden = S.game !== 'tcp';
+  $('game-pg').hidden = S.game !== 'pg';
+  if (S.game === 'pg' && !animBusy()) pgRestore(online() && pgRound() ? 'Your hand, as the server has it.' : '');
   $('game-rewards').hidden = S.game !== 'rewards';
   $('game-slots').hidden = S.game !== 'slots';
   if (S.game === 'slots') slotRender();
@@ -2712,7 +2776,7 @@ function showGame(g) {
   if (S.game === 'rewards') econRenderRewards();
   if (S.game === 'home') renderHome();
   if (typeof SFX === 'object' && SFX.ambient) {   // the floor's background sound follows you between areas
-    SFX.ambient(S.game === 'slots' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'roulette' ? 'pit' : 'floor');
+    SFX.ambient(S.game === 'slots' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'roulette' ? 'pit' : 'floor');
   }
   const navOn = isBj && FLOOR[S.game].game === 'bj' ? 'bj' : S.game;   // every blackjack table lights "Blackjack"
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.game === navOn));
@@ -2870,6 +2934,9 @@ const LOBBY = [
           head: `${r.decks} decks &middot; free doubles and splits &middot; dealer 22 pushes`,
           edge: `${pct2(fb.edge)} edge with its strategy &middot; Pot of Gold ${pct2(TABLE_RULES.fbPotOfGoldEdge)}`,
           tag: bjSt('fb').round ? 'HAND IN PLAY' : '' },
+        { key: 'pg', name: 'Pai Gow Poker', room: 'Main floor', lim: limTxt(TABLE_RULES.paigow.minBet, null),
+          head: 'Joker deck &middot; set 5 + 2 &middot; 5% commission', edge: `${pct2(TABLE_RULES.paigowHouseEdge)} edge (house way) &middot; side bets ${pct2(TABLE_RULES.paigowHedgeEdge)}-${pct2(TABLE_RULES.paigowBonusEdge)}`,
+          tag: (online() ? G().pg : S.pg).round ? 'HAND IN PLAY' : '' },
         { key: 'tcp', name: 'Three Card Poker', room: 'Main floor', lim: limTxt(tc.minBet, null),
           head: 'Ante and Play &middot; Pair Plus &middot; 6 Card Bonus',
           edge: `${pct2(TABLE_RULES.tcpHouseEdge.ante)} of the ante, exact` },
@@ -2897,24 +2964,24 @@ const LOBBY = [
    wheel and slot bank is a spot you can click; hovering (or a first tap on a
    touch screen) shows its stakes, rules and edge below the map. Two layouts:
    wide for desktops, tall for phones, so labels stay readable. */
-const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
+const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', pg: '#0e5c5a', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
 const FL_SLOT = { gilded: ['#e8c547', '#3a2a08'], galleon: ['#38a3d1', '#0b2433'], lantern: ['#e0463a', '#3a0d0b'], forge: ['#ff7a1a', '#2b1208'] };
 const FL_SHORT = { bj: ['Blackjack', 'Main floor'], bjlo: ['Blackjack', 'Low limit 6:5'], bjhi: ['Blackjack', 'High limit'], fb: ['Free Bet', 'Blackjack'],
-  tcp: ['Three Card', 'Poker'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
+  tcp: ['Three Card', 'Poker'], pg: ['Pai Gow', 'Poker'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
 const FL_LAYOUT = {
   wide: { w: 1000, h: 720,
     zones: [{ x: 20, y: 20, w: 470, h: 260, label: 'Blackjack pit' }, { x: 20, y: 300, w: 470, h: 190, label: 'Main floor' },
             { x: 20, y: 510, w: 470, h: 190, label: 'High limit salon', salon: true }, { x: 510, y: 20, w: 470, h: 470, label: 'Slot floor' }],
     rooms: [{ key: 'go:rewards', x: 510, y: 510, w: 225, h: 190, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
             { key: 'go:tourney', x: 755, y: 510, w: 225, h: 190, label: 'Tournament room', sub: 'Weekly, same chips for all' }],
-    at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], 'rl:american': [140, 375], tcp: [370, 365], bjhi: [140, 580], 'rl:european': [370, 590] },
+    at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [140, 580], 'rl:european': [370, 590] },
     banks: { x: 545, y: 75, w: 400, dy: 110, cabs: 7 } },
   tall: { w: 600, h: 1140,
     zones: [{ x: 15, y: 15, w: 570, h: 250, label: 'Blackjack pit' }, { x: 15, y: 280, w: 570, h: 180, label: 'Main floor' },
             { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true }, { x: 15, y: 680, w: 570, h: 310, label: 'Slot floor' }],
     rooms: [{ key: 'go:rewards', x: 15, y: 1005, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
             { key: 'go:tourney', x: 308, y: 1005, w: 277, h: 120, label: 'Tournament room', sub: 'Same chips for all' }],
-    at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], 'rl:american': [160, 365], tcp: [440, 355], bjhi: [160, 550], 'rl:european': [440, 560] },
+    at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [160, 550], 'rl:european': [440, 560] },
     banks: { x: 45, y: 730, w: 510, dy: 64, cabs: 8 } },
 };
 let flSel = null, flHover = null, flPointer = 'mouse';   // selected (touch) / pointed-at spot; how the player points
@@ -2991,10 +3058,10 @@ function renderLobby() {
       flText(lx, ly, sh[0], 'fl-lbl', 'middle') + flText(lx, ly + 17, sh[1], 'fl-lbl2', 'middle') +
       flText(lx, ly + 33, t.lim, 'fl-sub', 'middle') + (t.tag ? flTag(lx, ly - 110, t.tag) : '') + '</g>';
   };
-  for (const key of ['bj', 'bjlo', 'fb', 'bjhi', 'tcp']) {
+  for (const key of ['bj', 'bjlo', 'fb', 'bjhi', 'tcp', 'pg']) {
     const t = tiles[key], [x, y] = L.at[key];
     if (!t) continue;
-    const cards = key === 'tcp' ? [0, 1, 2] : [0, 1];
+    const cards = key === 'tcp' ? [0, 1, 2] : key === 'pg' ? [0, 1, 2, 3] : [0, 1];
     svg += spot(t, flCardTable(t, x, y, cards), x, y + 72);
   }
   for (const key of ['rl:american', 'rl:european']) {
@@ -3702,6 +3769,7 @@ function tnBlankSet() {
   for (const t of ONLINE_GAMES) { const b = blankBj(); b.seq = 0; g.ts[t] = b; }
   const tb = blankState();
   g.tcp = { seq: 0, round: null, last: null, bets: tb.bets, stats: tb.stats, history: [] };
+  g.pg = Object.assign(blankPg(), { seq: 0, last: null });
   g.slots = mergeSlots(undefined);
   for (const id of SLOTS.MACHINE_IDS) { g.slots.m[id].free = null; g.slots.m[id].last = null; g.slots.m[id].seq = 0; }
   g.rl = Object.assign(blankRl(), { bets: {}, recent: [], seq: { american: 0, european: 0 } });
@@ -3718,6 +3786,7 @@ function tnLoad(entry) {
     const v = entry.tables;
     for (const t of ONLINE_GAMES) onApply(t, v[t]);
     onTcpApply(v.tcp);
+    onPgApply(v.pg);
     for (const id of SLOTS.MACHINE_IDS) onSlotApply(id, v['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) onRlApply(wid, v['rl_' + wid]);
   } finally { ON.tn.loading = false; }
@@ -4436,10 +4505,11 @@ function onSave() {
   const keep = ts => ({ bet: ts.bet, side: ts.side, stats: ts.stats, history: ts.history.slice(-200) });
   try {
     const tcp = { bets: ON.tcp.bets, stats: ON.tcp.stats, history: ON.tcp.history.slice(-200) };
+    const pg = { bets: ON.pg.bets, stats: ON.pg.stats, history: ON.pg.history.slice(-200) };
     const rl = { wheel: ON.rl.wheel, chip: ON.rl.chip, lastBets: ON.rl.lastBets, stats: ON.rl.stats, history: ON.rl.history.slice(-200) };
     const slots = { machine: ON.slots.machine, m: {} };
     for (const id of SLOTS.MACHINE_IDS) { const x = ON.slots.m[id]; slots.m[id] = { level: x.level, stats: x.stats, history: x.history.slice(-200) }; }
-    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, slots, rl }));
+    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, pg, slots, rl }));
   } catch (e) { /* storage blocked: display stats just won't survive a reload */ }
 }
 
@@ -4499,6 +4569,9 @@ async function onBoot() {
              bets: (mine.tcp && mine.tcp.bets) || tb.bets,
              stats: (mine.tcp && mine.tcp.stats) || tb.stats,
              history: (mine.tcp && mine.tcp.history) || [] };
+  const pb = blankPg();
+  ON.pg = Object.assign(pb, { seq: 0, last: null, bets: (mine.pg && mine.pg.bets) || pb.bets,
+    stats: Object.assign(pb.stats, (mine.pg && mine.pg.stats) || {}), history: (mine.pg && mine.pg.history) || [] });
   // Slots: display stats and bet sizes from this browser; the feature state comes from the server.
   ON.slots = mergeSlots(mine.slots);
   ON.rl = Object.assign(blankRl(), mine.rl || {}, { bets: {}, recent: [], seq: { american: 0, european: 0 } });
@@ -4511,6 +4584,7 @@ async function onBoot() {
     ON.wallet = d.wallet;
     for (const t of ONLINE_GAMES) onApply(t, onTables(d)[t]);
     if (d.tables.tcp) onTcpApply(d.tables.tcp);
+    if (d.tables.pg) onPgApply(d.tables.pg);
     for (const id of SLOTS.MACHINE_IDS) if (d.tables['slot_' + id]) onSlotApply(id, d.tables['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) if (d.tables['rl_' + wid]) onRlApply(wid, d.tables['rl_' + wid]);
     onJackpot(d);
@@ -4581,7 +4655,7 @@ function onRefreshUI() {
 /** Chips in play at the online tables (they count against "broke"). */
 function onInPlay() {
   return ONLINE_GAMES.reduce((n, t) => n + (ON.ts[t].round ? ON.ts[t].round.wagered : 0), 0) +
-    (ON.tcp.round ? ON.tcp.round.wagered : 0);
+    (ON.tcp.round ? ON.tcp.round.wagered : 0) + (ON.pg.round ? ON.pg.round.wagered : 0);
 }
 
 /**
@@ -5523,6 +5597,340 @@ $('btnReset').onclick = () => {
   bjRender(); bjRenderStats(); bjRenderLog(); applyCosmetics(); econRenderHeader(); showGame(S.game);
   out('Reset to a fresh state.');
 };
+
+/* ===========================================================================
+   PAI GOW POKER: paigow-core.js (PAIGOW) is the game, the same code
+   enumerate-paigow.js enumerates and the online server deals. This section
+   lets you arrange your seven cards, moves chips offline (deal and settle
+   only) and draws. Never compute a payout here: PAIGOW.settle() does.
+   =========================================================================== */
+
+const PG_RULES = PAIGOW.checkRules(TABLE_RULES.paigow);
+function blankPg() {
+  return {
+    bets: { ante: 20, bonus: 0, hedge: 0 },
+    round: null,   // { player, dealer, bets, stake }: persisted so a reload can't eat the stake
+    stats: { hands: 0, wagered: 0, net: 0, anteWagered: 0, anteNet: 0, wins: 0, pushes: 0, losses: 0,
+             bonusWagered: 0, bonusNet: 0, hedgeWagered: 0, hedgeNet: 0, cats: new Array(11).fill(0) },
+    history: [],
+  };
+}
+/** Pai Gow state for the current mode: this browser's offline, the server's view (plus display stats) online. */
+const PGS = () => (online() ? G().pg : S.pg);
+let pgLow = [];        // the cards you've put in the low hand (UI only; the split is checked again on settle)
+let pgShown = null;    // the settled hand on the table, for redraws: { res, bets, split, player }
+
+const pgRound = () => PGS().round;
+const pgSortDesc = (cards) => cards.slice().sort((a, b) => PAIGOW.rankOf(b) - PAIGOW.rankOf(a) || (b === PAIGOW.JOKER) - (a === PAIGOW.JOKER) || b - a);
+function pgHighName(high) { return PAIGOW.CAT_NAME[PAIGOW.catOf(PAIGOW.value5(high))]; }
+function pgLowName(low) {
+  const [a, b] = low.map(PAIGOW.rankOf).sort((x, y) => y - x);
+  return a === b ? `Pair of ${RANKS[a]}s` : `${RANKS[a]}-${RANKS[b]}`;
+}
+
+/** One card, the joker included. */
+function pgCardEl(c, faceDown, fx) {
+  if (c !== PAIGOW.JOKER || faceDown) return cardEl(c, faceDown, fx);
+  const d = document.createElement('div');
+  d.className = 'card joker';
+  d.innerHTML = '<div class="r">JKR<span class="cs">&#9733;</span></div><div class="s">&#9733;</div>';
+  if (fx && !ANIM.off) {
+    if (fx.deal != null) { d.className += ' dealing'; setVar(d, '--deal', fx.deal); sfx('card', fx.deal); }
+    if (fx.flip != null) { d.className += ' flipping'; setVar(d, '--flip', fx.flip); sfx('flip', fx.flip); }
+  }
+  return d;
+}
+function pgCards(el, cards, { faceDown = false, fx = null, pick = false, slots = 0 } = {}) {
+  el.innerHTML = '';
+  cards.forEach((c, i) => {
+    const d = pgCardEl(faceDown ? null : c, faceDown, fx && fx(i));
+    if (pick) { d.dataset.pgc = c; d.classList.add('pick'); d.tabIndex = 0; }
+    el.appendChild(d);
+  });
+  if (cards.length < slots) emptySlots(el, slots - cards.length);
+}
+
+function pgRenderBets() {
+  const b = PGS().bets;
+  for (const k of PAIGOW.BET_KEYS) { $('pgbet-' + k).textContent = b[k].toLocaleString(); $('pgbox-' + k).classList.toggle('active', b[k] > 0); }
+}
+function pgClearResults() { for (const k of PAIGOW.BET_KEYS) { $('pgres-' + k).textContent = ''; $('pgres-' + k).className = 'res'; } }
+function pgResult(k, text, cls) { $('pgres-' + k).textContent = text; $('pgres-' + k).className = 'res ' + cls; }
+
+/** Draw the table: a hand being set (your cards to arrange, the dealer's face down), or between hands. */
+function pgRender(dealFx) {
+  const r = pgRound();
+  pgRenderBets();
+  $('pgDeal').hidden = !!r; $('pgHouse').hidden = !r; $('pgSet').hidden = !r;
+  for (const k of ['pgDHighTag', 'pgDLowTag', 'pgPHighTag', 'pgPLowTag']) $(k).textContent = '';
+  if (!r) return;
+  pgClearResults();
+  const high = pgSortDesc(r.player.filter(c => !pgLow.includes(c))), low = pgSortDesc(pgLow);
+  const fx = dealFx ? (base) => (i) => ({ deal: base + i * ANIM.step }) : () => null;
+  pgCards($('pgPHigh'), high, { pick: !dealFx, fx: fx(0) });
+  pgCards($('pgPLow'), low, { pick: !dealFx, slots: 2, fx: fx(5 * ANIM.step) });
+  pgCards($('pgDHigh'), [0, 0, 0, 0, 0], { faceDown: true, fx: fx(ANIM.step / 2) });
+  pgCards($('pgDLow'), [0, 0], { faceDown: true, fx: fx(5.5 * ANIM.step) });
+  $('pgDHighName').textContent = ''; $('pgDLowName').textContent = '';
+  const ready = low.length === 2, legal = ready && PAIGOW.validSplit(high, low);
+  $('pgPHighName').textContent = high.length === 5 ? pgHighName(high) : `${high.length} cards`;
+  $('pgPLowName').textContent = ready ? pgLowName(low) : 'Tap two cards to play low';
+  $('pgSet').disabled = !legal;
+  const hw = PAIGOW.houseWay(r.player), isHW = ready && PAIGOW.sameCards(hw.low, low);
+  $('pgMsg').innerHTML = !ready ? 'Pick two cards for your <b>low hand</b>.'
+    : !legal ? '<span class="lost">Foul:</span> your five-card hand must outrank your two-card hand.'
+    : isHW ? 'This is the <b>house way</b> (how the dealer would set it). Set it, or tap cards to rearrange.'
+    : 'Your own arrangement. <b>Set hand</b> when ready, or press House way.';
+}
+
+/** Tap a card: move it between the high and low hands. */
+function pgPick(c) {
+  if (!pgRound() || animBusy() || (online() && ON.busy)) return;
+  if (pgLow.includes(c)) pgLow = pgLow.filter(x => x !== c);
+  else if (pgLow.length < 2) pgLow = pgLow.concat(c);
+  else pgLow = [pgLow[1], c];   // a third pick replaces the older one
+  pgRender();
+}
+
+/* ---------- deal ---------- */
+
+// The animation gate (animBusy) lives in the click handlers, never here, so the game logic can't depend on it.
+function pgDeal() {
+  if (pgRound() || (online() && ON.busy)) return;
+  const b = PGS().bets, err = PAIGOW.betError(b, PG_RULES);
+  if (err) { $('pgMsg').textContent = err; return; }
+  const limit = econMaxBet(), stake = b.ante + b.bonus + b.hedge;
+  if (Math.max(b.ante, b.bonus, b.hedge) > limit) { $('pgMsg').textContent = `Your table limit is ${limit.toLocaleString()} per bet. Rank up to raise it.`; return; }
+  if (bankroll() < stake) { $('pgMsg').innerHTML = 'Not enough chips.' + (online() ? onBrokeHint() : econRescueHint()); return; }
+  if (online()) return onPgSend({ op: 'deal', table: 'pg', seq: G().pg.seq, bets: { ante: b.ante, bonus: b.bonus, hedge: b.hedge } });
+  const h = PAIGOW.dealHand(randInt);
+  S.chips -= stake;
+  S.pg.round = { player: h.player, dealer: h.dealer, bets: Object.assign({}, b), stake };
+  save();
+  pgStart();
+}
+
+/** A new hand is on the table: chips out, cards in, your hand pre-set the house way. */
+function pgStart() {
+  const r = pgRound();
+  pgShown = null;
+  pgLow = PAIGOW.houseWay(r.player).low.slice();
+  const tc = animLeft();
+  const placed = PAIGOW.BET_KEYS.filter(k => r.bets[k] > 0);
+  placed.forEach((k, i) => chipFly($('pgRail'), $('pgbet-' + k), r.bets[k], tc + i * CHIP.gap));
+  renderBank();
+  pgRender(true);
+  const dealt = tc + 7 * ANIM.step + ANIM.deal;
+  animHold(dealt);
+  setTimeout(() => { if (pgRound() && !animBusy()) pgRender(); }, ANIM.off ? 0 : dealt + 30);
+  $('pgHint').textContent = 'Tip: the house way is a fair, simple strategy. Its exact rules are below the table.';
+}
+
+/* ---------- set the hand ---------- */
+
+function pgSet() {
+  const r = pgRound();
+  if (!r || (online() && ON.busy)) return;
+  const low = pgLow.slice(), high = r.player.filter(c => !low.includes(c));
+  if (low.length !== 2 || !PAIGOW.validSplit(high, low)) return;
+  if (online()) return onPgSend({ op: 'act', table: 'pg', seq: G().pg.seq, high, low });
+  // Settlement is PAIGOW.settle(), the only place Pai Gow payouts are computed.
+  const res = PAIGOW.settle(r.bets, { high, low }, r.dealer, PG_RULES);
+  S.chips += res.returned;
+  S.pg.round = null;
+  const econLines = econAfterRound(PAIGOW.facts(res, r.bets, PG_RULES.minBet));
+  pgSettled(res, r.bets, { high, low }, r.player, econLines);
+  save();
+}
+
+/**
+ * A settled hand (offline, or the server's result online): show both splits,
+ * the result per hand and per bet, record display stats. No chips move here.
+ */
+function pgSettled(res, bets, split, player, econLines) {
+  bankHold(bankroll() - res.returned);
+  pgShown = { res, bets, split, player };
+  const t0 = animLeft();
+  pgCards($('pgPHigh'), pgSortDesc(split.high));
+  pgCards($('pgPLow'), pgSortDesc(split.low));
+  pgCards($('pgDHigh'), pgSortDesc(res.dealer.high), { fx: (i) => ({ flip: t0 + i * ANIM.step }) });
+  pgCards($('pgDLow'), pgSortDesc(res.dealer.low), { fx: (i) => ({ flip: t0 + (5 + i) * ANIM.step }) });
+  const revealed = t0 + 7 * ANIM.step + ANIM.flip;
+  animHold(revealed);
+  pgDrawResult(res, bets, split);
+  if (econLines && econLines.length) $('pgMsg').innerHTML += '<br>' + econLines.join('<br>');
+  $('pgMsg').innerHTML += online() ? onBrokeHint() : econRescueHint();
+  for (const el of [$('pgMsg'), $('pgDHighName'), $('pgDLowName'), $('pgDHighTag'), $('pgDLowTag'), $('pgPHighTag'), $('pgPLowTag'),
+                    $('pgres-ante'), $('pgres-bonus'), $('pgres-hedge')]) animLater(el, revealed);
+
+  const st = PGS().stats;
+  st.hands++; st.wagered += res.stake; st.net += res.net;
+  st.anteWagered += bets.ante; st.anteNet += res.anteRet - bets.ante;
+  if (res.outcome === 'win') st.wins++; else if (res.outcome === 'push') st.pushes++; else st.losses++;
+  if (bets.bonus) { st.bonusWagered += bets.bonus; st.bonusNet += res.bonusRet - bets.bonus; }
+  if (bets.hedge) { st.hedgeWagered += bets.hedge; st.hedgeNet += res.hedgeRet - bets.hedge; }
+  st.cats[res.cat]++;
+  const hist = PGS().history;
+  hist.push({ n: st.hands, t: Date.now(), player: player.join(','), high: split.high.join(','), low: split.low.join(','),
+              dHigh: res.dealer.high.join(','), dLow: res.dealer.low.join(','), outcome: res.outcome,
+              bets: Object.assign({}, bets), staked: res.stake, net: res.net });
+  if (hist.length > 2000) hist.splice(0, hist.length - 2000);
+
+  if (res.net > 0) sfx('win', revealed, res.net >= 3 * res.stake ? 2 : 1);
+  if (res.net >= 15 * res.stake && res.net >= 100) setTimeout(() => bigHit('Big win', res.net, 'Pai Gow Poker', null), revealed + 400);
+  bankRelease();
+  pgRenderStats(); pgRenderLog();
+  $('pgDeal').hidden = false; $('pgHouse').hidden = true; $('pgSet').hidden = true;
+  if (online()) onSave();
+}
+
+/** Display only: hand names, win/lose per hand, per-bet results and the message. */
+function pgDrawResult(res, bets, split) {
+  $('pgPHighName').textContent = pgHighName(split.high);
+  $('pgPLowName').textContent = pgLowName(split.low);
+  $('pgDHighName').textContent = pgHighName(res.dealer.high);
+  $('pgDLowName').textContent = pgLowName(res.dealer.low);
+  const tag = (id, won) => { $(id).textContent = won ? 'wins' : 'loses'; $(id).className = 'pg-tag ' + (won ? 'win' : 'lost'); };
+  tag('pgPHighTag', res.winHigh); tag('pgPLowTag', res.winLow);
+  tag('pgDHighTag', !res.winHigh); tag('pgDLowTag', !res.winLow);
+  const a = bets.ante, lines = [];
+  if (res.outcome === 'win') { pgResult('ante', `+${res.anteRet - a}`, 'win'); lines.push(`You win both hands: ante pays 19 to 20, <b>+${res.anteRet - a}</b>`); }
+  else if (res.outcome === 'push') { pgResult('ante', 'push', 'pushc'); lines.push('One hand each: <b>push</b>'); }
+  else { pgResult('ante', `-${a}`, 'lost'); lines.push('The dealer wins both hands' + (res.winHigh || res.winLow ? '' : '') + ': <b>-' + a + '</b>'); }
+  if (bets.bonus) {
+    if (res.bonusPay) { pgResult('bonus', `+${res.bonusRet - bets.bonus}`, 'win'); lines.push(`Seven-Card Bonus: ${res.catName} ${res.bonusPay}:1 +${res.bonusRet - bets.bonus}`); }
+    else pgResult('bonus', `-${bets.bonus}`, 'lost');
+  }
+  if (bets.hedge) {
+    if (res.hedgePay) { pgResult('hedge', `+${res.hedgeRet - bets.hedge}`, 'win'); lines.push(`Pai Gow Hedge: ${RANKS[res.top]}-high, nothing else, ${res.hedgePay}:1 +${res.hedgeRet - bets.hedge}`); }
+    else pgResult('hedge', `-${bets.hedge}`, 'lost');
+  }
+  $('pgMsg').innerHTML = lines.join('<br>') + `<br><span class="sub">Net this hand: ${res.net >= 0 ? '+' : ''}${res.net.toLocaleString()}</span>`;
+}
+
+/* ---------- stats, log, rules ---------- */
+
+function pgRenderStats() {
+  const s = PGS().stats, n = s.hands, pct = (x, d) => d ? (100 * x / d).toFixed(2) + '%' : '&ndash;';
+  const ret = (net, w) => w ? (net >= 0 ? '+' : '') + (100 * net / w).toFixed(2) + '%' : '&ndash;';
+  $('pgStats').innerHTML = [
+    ['Hands', n.toLocaleString()],
+    ['Wagered / net', `${s.wagered.toLocaleString()} / ${s.net >= 0 ? '+' : ''}${s.net.toLocaleString()}`],
+    ['Win / push / lose', n ? `${pct(s.wins, n)} / ${pct(s.pushes, n)} / ${pct(s.losses, n)}` : '&ndash;'],
+    ['Ante return', `${ret(s.anteNet, s.anteWagered)} <span class="sub">(house way vs house way: ${(-100 * TABLE_RULES.paigowHouseEdge).toFixed(2)}%)</span>`],
+    ['Seven-Card Bonus return', `${ret(s.bonusNet, s.bonusWagered)} <span class="sub">(exact: ${(-100 * TABLE_RULES.paigowBonusEdge).toFixed(2)}%)</span>`],
+    ['Pai Gow Hedge return', `${ret(s.hedgeNet, s.hedgeWagered)} <span class="sub">(exact: ${(-100 * TABLE_RULES.paigowHedgeEdge).toFixed(2)}%)</span>`],
+  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+}
+function pgRenderLog() {
+  const h = PGS().history.slice(-30).reverse();
+  const cards = (s) => s.split(',').map(x => PAIGOW.cardName(+x)).join(' ');
+  $('pgLog').innerHTML = h.length ? h.map(x =>
+    `<div class="row"><span>#${x.n}</span> <span>${cards(x.high)} | ${cards(x.low)}</span> vs <span>${cards(x.dHigh)} | ${cards(x.dLow)}</span> ` +
+    `<span class="${x.net > 0 ? 'win' : x.net < 0 ? 'lost' : 'pushc'}">${x.net >= 0 ? '+' : ''}${x.net}</span></div>`).join('')
+    : '<div class="hint" style="margin:0">No hands yet.</div>';
+}
+function pgRenderRules() {
+  const r = PG_RULES, row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  const bonusOrder = [['fiveAces', 'Five aces'], ['royalFlush', 'Royal flush'], ['straightFlush', 'Straight flush'], ['quads', 'Four of a kind'],
+                      ['fullHouse', 'Full house'], ['flush', 'Flush'], ['straight', 'Straight'], ['trips', 'Three of a kind']];
+  $('pgRules').innerHTML =
+    '<p>A 53-card deck: the 52 cards plus a joker. You and the dealer each get seven cards and set them into a five-card <b>high hand</b> ' +
+    'and a two-card <b>low hand</b>; the high hand must outrank the low hand. Win both against the dealer and the ante pays 19 to 20 ' +
+    '(a 5% commission); win one and it pushes; lose both and it loses. <b>Identical hands go to the dealer.</b> ' +
+    'The joker completes a straight, flush, straight flush or royal flush; otherwise it is an ace. Five aces is the top hand; ' +
+    'A-2-3-4-5 is the second-highest straight. ' + `Ante ${r.minBet}+ in steps of ${r.anteStep}; side bets ${r.sideMin}+ in steps of ${r.sideStep}.</p>` +
+    '<div class="grid2" style="margin:0"><table><tr><th>Seven-Card Bonus</th><th>pays</th></tr>' +
+    bonusOrder.map(([k, n]) => row(n, r.bonusPays[k] + ' to 1')).join('') +
+    row(`House edge (exact)`, (100 * TABLE_RULES.paigowBonusEdge).toFixed(2) + '%') + '</table>' +
+    '<table><tr><th>Pai Gow Hedge (no pair, straight or flush)</th><th>pays</th></tr>' +
+    ['9', '10', 'J', 'Q', 'K', 'A'].map(k => row(`${k}-high`, r.hedgePays[k] + ' to 1')).join('') +
+    row(`House edge (exact)`, (100 * TABLE_RULES.paigowHedgeEdge).toFixed(2) + '%') + '</table></div>' +
+    '<h4 style="margin:12px 0 4px">The house way (the dealer always sets this way)</h4><ul class="pg-hw">' +
+    '<li><b>No pair:</b> highest card high, next two low. With a straight or flush: play it, best low hand left.</li>' +
+    '<li><b>One pair:</b> pair high, next two highest cards low. With a straight or flush: play it, best low hand left.</li>' +
+    '<li><b>Two pair:</b> split them (lower pair low), unless the higher pair is 10s or lower and there is a single ace: then both pairs high, the ace low.</li>' +
+    '<li><b>Three pair:</b> highest pair low.</li>' +
+    '<li><b>Three of a kind:</b> keep it high, two highest others low (with a straight or flush: play it). Three aces: a pair high, an ace low.</li>' +
+    '<li><b>Two threes of a kind:</b> a pair from the higher one low. <b>Full house:</b> split, pair low.</li>' +
+    '<li><b>Four of a kind:</b> 2s-6s keep together; 7s-10s together if a pair or a single ace can go low, else split; Js-Ks together if a pair can go low, else split; aces split unless a pair of 7s or better can go low.</li>' +
+    '<li><b>Five aces:</b> keep them high.</li></ul>' +
+    `<p class="sub">The ante's ${(100 * TABLE_RULES.paigowHouseEdge).toFixed(2)}% house edge is measured (200 million hands, both sides playing the house way); the side bets' edges are exact, from every one of the 154,143,080 possible hands.</p>`;
+}
+
+/** Display only: redraw for the current mode (a reload, an online/offline switch, a refused request). */
+function pgRestore(note) {
+  pgClearResults();
+  const r = pgRound();
+  if (r) { pgLow = PAIGOW.houseWay(r.player).low.slice(); pgShown = null; pgRender(); if (note) $('pgMsg').innerHTML = note + '<br>' + $('pgMsg').innerHTML; }
+  else {
+    pgRender();
+    if (!pgShown) {
+      for (const id of ['pgPHigh', 'pgDHigh']) pgCards($(id), [], { slots: 5 });
+      for (const id of ['pgPLow', 'pgDLow']) pgCards($(id), [], { slots: 2 });
+      for (const id of ['pgPHighName', 'pgPLowName', 'pgDHighName', 'pgDLowName']) $(id).textContent = '';
+      $('pgMsg').textContent = note || 'Place your ante and deal.';
+    }
+  }
+  pgRenderStats(); pgRenderLog(); pgRenderRules();
+}
+
+/* ---------- online ---------- */
+
+function onPgApply(view) {
+  if (!view) return;
+  G().pg.seq = view.seq;
+  G().pg.round = view.round;
+  G().pg.last = view.last;
+}
+
+/** Send one Pai Gow deal / set to the server; draw what it dealt and settled. */
+async function onPgSend(body) {
+  if (ON.busy) return;
+  ON.busy = true;
+  let d = null;
+  try { d = await onCall(body); }
+  catch (e) {
+    try { const s2 = await onCall({ op: 'state' }); if (s2.ok) { ON.wallet = s2.wallet; onPgApply(onTables(s2).pg); } } catch (e2) { /* still offline */ }
+    d = { ok: false, message: 'Connection problem. The table shows what the server has; try again.' };
+  }
+  if (!ON) return;
+  ON.busy = false;
+  if (d.error === 'signed_out') { $('pgMsg').textContent = d.message; onStop(); return; }
+  if (d.wallet) ON.wallet = d.wallet;
+  if (d.view) onPgApply(d.view);
+  econRenderHeader();
+  if (S.game !== 'pg' || !online()) { onSave(); renderBank(); return; }
+  if (!d.ok) { pgRestore(d.message || 'The server refused that.'); return; }
+  const events = d.events || [];
+  if (body.op === 'deal') { econAnnounce(events); pgStart(); onSave(); return; }
+  const L = G().pg.last;
+  pgSettled(L.result, L.bets, L.split, L.player, econAnnounce(events));
+}
+
+/* ---------- wiring ---------- */
+
+document.querySelectorAll('[data-pgbet]').forEach(b => {
+  b.onclick = () => {
+    if (pgRound() || animBusy() || (online() && ON.busy)) return;
+    const k = b.dataset.pgbet, dir = Math.sign(parseInt(b.dataset.d, 10)), bets = PGS().bets;
+    const ante = k === 'ante';
+    bets[k] = ECON.stepBet(bets[k], dir, { min: ante ? PG_RULES.minBet : PG_RULES.sideMin, max: econMaxBet(),
+      multipleOf: ante ? PG_RULES.anteStep : PG_RULES.sideStep, allowZero: !ante });
+    pgRenderBets(); save(); if (online()) onSave();
+  };
+});
+$('pgDeal').onclick = () => { if (!animBusy()) pgDeal(); };
+$('pgSet').onclick = () => { if (!animBusy()) pgSet(); };
+$('pgHouse').onclick = () => { const r = pgRound(); if (!r || animBusy()) return; pgLow = PAIGOW.houseWay(r.player).low.slice(); pgRender(); };
+$('game-pg').addEventListener('click', (e) => {
+  const c = e.target && e.target.closest ? e.target.closest('[data-pgc]') : null;
+  if (c) pgPick(+c.dataset.pgc);
+});
+$('game-pg').addEventListener('keydown', (e) => {
+  const c = e.target && e.target.closest ? e.target.closest('[data-pgc]') : null;
+  if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pgPick(+c.dataset.pgc); }
+});
 
 /* ===========================================================================
    WIRING

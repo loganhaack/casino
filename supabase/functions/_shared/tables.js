@@ -112,6 +112,29 @@
     // Exact, from enumerate.js (not simulated).
     tcpHouseEdge: { ante: 0.033730, pairPlus: 0.072760, sixCard: 0.085614 },
 
+    // Pai Gow Poker (joker deck), played by paigow-core.js. Change any of these
+    // and re-run
+    //   node enumerate-paigow.js && node test-paigow.js
+    // and update the edges below.
+    paigow: {
+      minBet: 20,
+      anteStep: 20,        // winPays x anteStep must be whole chips
+      winPays: [19, 20],   // a won ante pays 19 to 20 (the 5% commission)
+      sideMin: 5,
+      sideStep: 5,
+      // Seven-Card Bonus: pays N to 1 on the best hand in the player's seven cards.
+      bonusPays: { fiveAces: 400, royalFlush: 150, straightFlush: 50, quads: 30, fullHouse: 5, flush: 4, straight: 2, trips: 3 },
+      // Pai Gow Hedge: pays N to 1 when the seven cards make no pair, straight
+      // or flush, by the highest card (the lower, the bigger).
+      hedgePays: { 9: 200, 10: 50, J: 20, Q: 10, K: 4, A: 2 },
+    },
+    // Exact, from enumerate-paigow.js.
+    paigowBonusEdge: 0.0726881,
+    paigowHedgeEdge: 0.0638416,
+    // Ante, both sides playing the house way: 200M simulated rounds,
+    // 2.6848% +/- 0.0053% (2026-12-02). Checked by test-paigow.js.
+    paigowHouseEdge: 0.0268,
+
     // Opening balance: offline (a new save) and online (a new server wallet).
     startingChips: 1000,
   };

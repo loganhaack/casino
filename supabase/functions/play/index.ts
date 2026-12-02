@@ -20,6 +20,7 @@ import '../_shared/tcp-core.js';
 import '../_shared/slots-core.js';
 import '../_shared/jackpot.js';
 import '../_shared/roulette-core.js';
+import '../_shared/paigow-core.js';
 import '../_shared/tables.js';
 import '../_shared/economy.js';
 import './logic.js';

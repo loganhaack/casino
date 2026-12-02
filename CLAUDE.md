@@ -6,8 +6,8 @@ Context for Claude Code working in this repo.
 
 A play-chip casino game (no real money, ever) built so that its odds are
 verifiable rather than trusted. Three Card Poker, Blackjack (with 21+3 and
-Perfect Pairs side bets), Free Bet Blackjack (with Pot of Gold), roulette,
-four slot machines, the
+Perfect Pairs side bets), Free Bet Blackjack (with Pot of Gold), Pai Gow Poker,
+roulette, four slot machines, the
 economy (`economy.js`) and Supabase accounts with server-side play are done.
 
 The origin of the project: social casino apps are unregulated and have every
@@ -27,7 +27,9 @@ node test-economy.js           # wheels, quests, events, ledger, "deal is indiff
 node enumerate-slots.js        # exact slot PAR sheets, every reel-stop combination (3.2 billion, multi-threaded), ~2min; fails if SLOTS.PAR drifts
 node test-slots.js             # real page code: slot chip accounting, RTP within 4 SE, free spins + reload, ~3min
 node test-roulette.js          # layout + exact odds, settle vs brute force, uniform pockets, page accounting, ~2min
-node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/tables/economy into supabase/functions/_shared/
+node enumerate-paigow.js       # every 7-card hand (52-card textbook check, then 154M joker-deck hands), side-bet edges exact, ~10s
+node test-paigow.js [rounds]   # joker rules, evaluator cross-checks, house way, settle, simulated ante edge, page accounting, ~2min
+node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/tables/economy into supabase/functions/_shared/
 node sync-shared.js --check    # fails if the server's copies drift from the root files
 node test-server.js            # online table server vs in-memory commit_turn: ledger, no leaks, same game, ~30s
 node test-online-page.js       # real page code playing online against the real server logic, ~10s
@@ -367,6 +369,30 @@ needs a position in both). Hover / first tap shows the details panel; click /
 second tap calls `lobbyGo()`. Map CSS uses the `fl-` prefix (`lb-` is the
 leaderboard's).
 
+## Pai Gow Poker
+
+`paigow-core.js` (`PAIGOW`): the 53-card joker deck, hand values (`value5`
+high, `value2` low, one scale), the seven-card category for the side bets
+(`categorize7`, allocation-free), the dealer's HOUSE WAY (`houseWay`), deal,
+`betError`, `settle()`. Rules + paytables in `tables.js` (`TABLE_RULES.paigow`).
+Owner asked for it (2026-12-02) from a mobile app's rules; the side bets are in
+that spirit but with our own names and paytables, not the app's.
+
+- Joker: completes a straight / flush / straight flush / royal, else an ace;
+  always an ace in the low hand. Five aces top; A-2-3-4-5 second-highest
+  straight. Copies go to the dealer. Ante wins pay 19 to 20 (`winPays`), so
+  `anteStep` 20 keeps every payout whole (`checkRules` enforces it).
+- The house way is written out in the core and shown word for word in the
+  page's rules panel. Keep them in sync; `test-paigow.js` checks spot cases and
+  that 1M random hands never hit the fallback.
+- Edges: side bets exact (`paigowBonusEdge` 7.2688%, `paigowHedgeEdge`
+  6.3842%, enumerate-paigow.js fails if they drift); the ante is measured
+  (2.68%, house way vs house way, 200M rounds; test-paigow.js checks 4 SE).
+- Page: `PGS()` (offline `S.pg`, online `G().pg`), `pgDeal()` / `pgSet()`
+  (animation gate only in the click handlers), `pgLow` is UI only. Online
+  table `pg`: deal, then act `{ high, low }`; the server checks they are
+  exactly the dealt cards and a legal split; dealer cards null until settled.
+
 ## Roulette
 
 `roulette-core.js` (`ROULETTE`): American (0/00) and European (0) wheels.
@@ -447,8 +473,10 @@ per game with their own limits and rules (done: see "The floor" under Blackjack 
 sound (done: the Home tab, see Sound and celebrations); shared online tables (next). Full notes in the README roadmap. Dealer tipping
 was considered and dropped by the owner.
 
-Ideas the owner hasn't decided on yet: friend lists, more slot machines,
-craps, video poker, baccarat.
+Owner's queue (2026-12-02): Pai Gow (done), star tournaments (stars scale with
+the win), more slot machines, video poker, baccarat, craps, a vector-art
+visual overhaul, a slow ramping count-up for big wins, then shared tables.
+Friend lists: still undecided.
 
 Edge checks in both payout harnesses fail only beyond 4 standard errors
 (about 1 run in 16,000 for a correct game). If one fails, re-run once; if it
