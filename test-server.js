@@ -1113,6 +1113,15 @@ async function main() {
       ok(!/"user_id"|"a"\s*:|"[abcde]"/.test(JSON.stringify(b.tourney.current.players)), 'no user ids in the standings');
       ok((await PLAY.handle(st, 'a', { op: 'tnClaim', week: WEEK }, at(WED))).error === 'not_final', 'no claim before the week closes');
       const after = new Date(B.closes.getTime() + 3600e3);
+      // Unclaimed prizes are listed for every recent closed week, not only last week's standings.
+      const unc = async (u, when) => (await PLAY.handle(st, u, { op: 'tourney' }, at(when))).tourney.unclaimed;
+      ok((await unc('a', WED)).length === 0, 'nothing unclaimed while the week is open');
+      const twoLater = new Date(after.getTime() + 14 * 86400000);
+      for (const when of [after, twoLater]) {
+        const ua = await unc('a', when);
+        ok(ua.length === 1 && ua[0].week === WEEK && ua[0].place === 1 && ua[0].prize === TN.prizes[0], `a's prize listed as unclaimed (${when === after ? 'next week' : 'two weeks on'})`);
+      }
+      ok((await unc('d', after)).length === 0, 'an unfinished entry has nothing to claim');
       const before = Object.fromEntries(Object.keys(names).map(u => [u, st.wallets.get(u).chips]));
       for (const u of ['a', 'b', 'c', 'e']) {
         const r = await PLAY.handle(st, u, { op: 'tnClaim', week: WEEK }, at(after));
@@ -1123,6 +1132,7 @@ async function main() {
         ok(st.wallets.get(u).chips === st.ledgerSum(u), 'chips == ledger');
       }
       ok((await PLAY.handle(st, 'a', { op: 'tnClaim', week: WEEK }, at(after))).error === 'nothing_to_claim', 'paid once');
+      ok((await unc('a', twoLater)).length === 0, 'a claimed prize is no longer listed');
       ok((await PLAY.handle(st, 'd', { op: 'tnClaim', week: WEEK }, at(after))).error === 'nothing_to_claim', 'unfinished: nothing');
       ok(st.wallets.get('d').chips === before.d, 'unfinished entry paid nothing');
       const tro = (u) => st.wallets.get(u).econ.trophies;

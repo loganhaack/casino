@@ -351,14 +351,20 @@ which is a no-op without audio (Node harnesses). `bigHit()` is the
 full-screen popup (jackpots, slot wins of 25x+, table wins of 15x+). Both are
 presentation only and run after a result is settled; nothing reads them.
 `SFX.ambient(area)` (`floor` / `pit` / `slots`, or null) is the background
-bed; `showGame()` picks the area. It starts only after the first click or key,
+bed: synthesized chatter (formant-filtered "talkers", no audio files) plus
+distant chips, cards and chimes; `showGame()` picks the area. The owner found
+a filtered-noise murmur jarring ("wind"): don't bring one back. It starts only after the first click or key,
 stops with the toggle, pauses while the tab is hidden; its Math.random() only
 times decoration.
 
-The **lobby** (Home tab, `LOBBY` / `renderLobby()` / `lobbyGo()`) is one tile
-per table, wheel and machine. Every figure on a tile is read from `tables.js`,
-`SLOTS.PAR` and `ROULETTE`, never typed in; a new table or machine shows up by
-adding it there. Lobby CSS uses the `fl-` prefix (`lb-` is the leaderboard's).
+The **lobby** (Home tab) is a drawn floor map (owner's request): an SVG plan
+with the blackjack pit, main floor, high limit salon, slot banks, the cage
+(Rewards) and the tournament room. `LOBBY` holds each spot's stakes, rules and
+edge, read from `tables.js`, `SLOTS.PAR` and `ROULETTE`, never typed in;
+`FL_LAYOUT` places them (`wide` and a `tall` phone layout, so a new table
+needs a position in both). Hover / first tap shows the details panel; click /
+second tap calls `lobbyGo()`. Map CSS uses the `fl-` prefix (`lb-` is the
+leaderboard's).
 
 ## Roulette
 
@@ -416,6 +422,10 @@ the server runs them (`logic.js` TOURNAMENTS); migration
   `closes` the standings can't change, and only then is `tnClaim` allowed
   (once: `paid` is written into the entry). Prizes are a `tournament`
   ledger grant; top three also get `econ.trophies`, shown on profile cards.
+  The `tourney` op lists `unclaimed` prizes from the last 8 closed weeks
+  (not just last week: the owner once couldn't find a way to claim), shown
+  as a Claim banner on the Tournament tab and on Home. Claiming needs Online
+  mode; the page says so instead of doing nothing.
 - Page: tournament mode swaps `G()` (online table states) to `ON.tn.g` and
   `bankroll()` to the entry's stack; `onCall()` adds `tourney: week` to
   every deal/act. Toggling is refused while a request or animation is busy,

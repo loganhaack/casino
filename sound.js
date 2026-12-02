@@ -108,56 +108,97 @@
   };
 
   /* ---------------------------------------------------------- ambient -----
-   * A quiet bed of casino sound for the area you are in: a low crowd murmur
-   * (looped brown noise, slowly breathing) plus distant chip clicks, card
-   * pitches and slot chimes at random moments. Math.random() here only times
+   * A quiet bed of casino sound for the area you are in: background chatter
+   * (a few synthesized talkers, below) plus distant chip clicks, card pitches
+   * and slot chimes at random moments. Math.random() here only times
    * decoration; nothing in a game ever reads it. Off with the sound toggle,
    * paused while the tab is hidden, and never started before the first click
    * or key press (browsers refuse audio until then). */
-  const AREAS = {   // murmur level; chips / cards / chimes: average events per second
-    floor: { murmur: 0.10, chips: 0.5, cards: 0.25, chimes: 0.45 },
-    pit:   { murmur: 0.11, chips: 0.9, cards: 0.7,  chimes: 0.12 },
-    slots: { murmur: 0.08, chips: 0.1, cards: 0,    chimes: 1.1 },
+  const AREAS = {   // talk: chatter level; voices: talkers; chips / cards / chimes: average events per second
+    floor: { talk: 0.10, voices: 5, chips: 0.5, cards: 0.25, chimes: 0.45 },
+    pit:   { talk: 0.11, voices: 6, chips: 0.9, cards: 0.7,  chimes: 0.12 },
+    slots: { talk: 0.07, voices: 3, chips: 0.1, cards: 0,    chimes: 1.1 },
   };
+  const MAX_VOICES = 6;
   const TICK = 0.25;   // seconds between scheduling passes
   let want = null, gestured = false, bus = null, bed = null, timer = null;
   const hidden = () => !!(root.document && root.document.hidden);
 
+  /* Chatter. Each talker is a buzzing source (a sawtooth at a speaking pitch)
+   * shaped by two resonant filters set to a vowel's formants, so it sounds
+   * like a voice saying vowels. It speaks phrases of a few syllables with a
+   * falling pitch, then pauses. Several talkers in different places, heard
+   * through a low-pass and a short echo, blur into people talking across the
+   * room: no words, just the sound of a crowd. */
+  const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [500, 1500], [660, 1700], [440, 1020]];
+  const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
+  function makeVoice(out) {
+    const female = Math.random() < 0.5;
+    const v = { f0: female ? 170 + Math.random() * 55 : 98 + Math.random() * 35, fm: female ? 1.15 : 1,
+                vol: 0.55 + Math.random() * 0.45, next: ctx.currentTime + Math.random() * 2.5 };
+    v.src = ctx.createOscillator(); v.src.type = "sawtooth"; v.src.frequency.value = v.f0;
+    v.f1 = ctx.createBiquadFilter(); v.f1.type = "bandpass"; v.f1.Q.value = 5;
+    v.f2 = ctx.createBiquadFilter(); v.f2.type = "bandpass"; v.f2.Q.value = 7;
+    const g2 = ctx.createGain(); g2.gain.value = 0.45;
+    v.amp = ctx.createGain(); v.amp.gain.value = 0;
+    v.src.connect(v.f1); v.src.connect(v.f2); v.f1.connect(v.amp); v.f2.connect(g2); g2.connect(v.amp);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - 0.8; v.amp.connect(p); p.connect(out); }
+    else v.amp.connect(out);
+    v.src.start();
+    return v;
+  }
+  /** Queue this talker's phrases up to `horizon` (audio time). */
+  function speak(v, horizon) {
+    if (v.next < ctx.currentTime) v.next = ctx.currentTime + 0.05;
+    while (v.next < horizon) {
+      let t = v.next;
+      const n = 2 + Math.floor(Math.random() * 9), base = v.f0 * (0.94 + Math.random() * 0.12);
+      for (let k = 0; k < n; k++) {
+        const d = 0.08 + Math.random() * 0.17, [f1, f2] = pick(VOWELS);
+        v.src.frequency.setTargetAtTime(base * (1.1 - 0.18 * k / n) * (0.96 + Math.random() * 0.08), t, 0.03);
+        v.f1.frequency.setTargetAtTime(f1 * v.fm, t, 0.02);
+        v.f2.frequency.setTargetAtTime(f2 * v.fm, t, 0.02);
+        v.amp.gain.setTargetAtTime(v.vol * (0.55 + Math.random() * 0.45), t, 0.018);
+        v.amp.gain.setTargetAtTime(0, t + d * 0.7, 0.025);
+        t += d + 0.015 + Math.random() * 0.06;
+      }
+      v.next = t + 0.35 + Math.random() * (Math.random() < 0.3 ? 4 : 1.6);   // a breath, or listening for a while
+    }
+  }
+
   function startBed() {
     if (!bus) {
       const lp = ctx.createBiquadFilter();   // everything ambient sounds a room away
-      lp.type = "lowpass"; lp.frequency.value = 2400;
+      lp.type = "lowpass"; lp.frequency.value = 2200;
       bus = ctx.createGain(); bus.gain.value = 0.5;
       bus.connect(lp); lp.connect(master);
     }
-    const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }   // brown noise
-    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    const lfo = ctx.createOscillator(), depth = ctx.createGain();
-    src.buffer = buf; src.loop = true;
-    f.type = "lowpass"; f.frequency.value = 420; f.Q.value = 0.5;
-    g.gain.setValueAtTime(0.0001, ctx.currentTime);
-    lfo.frequency.value = 0.11; depth.gain.value = 0;
-    lfo.connect(depth); depth.connect(g.gain);
-    src.connect(f); f.connect(g); g.connect(bus);
-    src.start(); lfo.start();
-    bed = { src, g, lfo, depth };
+    // talkers -> low-pass -> level, plus a short dark echo for the room
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(), dly = ctx.createDelay(1), fb = ctx.createGain(), dlp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = 1300; lp.Q.value = 0.4;
+    g.gain.value = 0;
+    dly.delayTime.value = 0.11; fb.gain.value = 0.35; dlp.type = "lowpass"; dlp.frequency.value = 900;
+    lp.connect(g); g.connect(bus);
+    g.connect(dly); dly.connect(dlp); dlp.connect(fb); fb.connect(dly); dlp.connect(bus);
+    const voices = [];
+    for (let i = 0; i < MAX_VOICES; i++) voices.push(makeVoice(lp));
+    bed = { g, voices };
   }
   function stopBed() {
     if (timer) { clearInterval(timer); timer = null; }
     if (!bed) return;
     const b = bed, t = ctx.currentTime;
     bed = null;
-    b.g.gain.cancelScheduledValues(t); b.depth.gain.cancelScheduledValues(t);
-    b.g.gain.setTargetAtTime(0.0001, t, 0.15); b.depth.gain.setTargetAtTime(0, t, 0.15);
-    b.src.stop(t + 0.8); b.lfo.stop(t + 0.8);
+    b.g.gain.cancelScheduledValues(t);
+    b.g.gain.setTargetAtTime(0, t, 0.15);
+    for (const v of b.voices) { v.amp.gain.cancelScheduledValues(t); v.amp.gain.setTargetAtTime(0, t, 0.1); v.src.stop(t + 0.8); }
   }
   const CHIME = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093];
   function tick() {
     const a = AREAS[want];
     if (!a || !bed || ctx.state !== "running") return;
     const t0 = ctx.currentTime + 0.05, at = () => t0 + Math.random() * TICK, out = bus;
+    bed.voices.forEach((v, i) => { if (i < a.voices) speak(v, t0 + 2 * TICK); });
     if (Math.random() < a.chips * TICK) {
       const t = at(), n = 1 + Math.floor(Math.random() * 4);   // a stack being cut or a short riffle of chips
       for (let i = 0; i < n; i++) noise(t + i * 0.05, 0.035, { freq: 3000 + Math.random() * 800, q: 3, vol: 0.05, out });
@@ -173,9 +214,8 @@
     if (!audio()) return;
     if (!bed) startBed();
     const a = AREAS[want], t = ctx.currentTime;
-    bed.g.gain.cancelScheduledValues(t); bed.depth.gain.cancelScheduledValues(t);
-    bed.g.gain.setTargetAtTime(a.murmur, t, 0.6);
-    bed.depth.gain.setTargetAtTime(a.murmur * 0.35, t, 0.6);
+    bed.g.gain.cancelScheduledValues(t);
+    bed.g.gain.setTargetAtTime(a.talk, t, 0.6);
     if (!timer) timer = setInterval(tick, TICK * 1000);
   }
   /** The area whose ambient bed should play: "floor", "pit", "slots", or null for silence. */

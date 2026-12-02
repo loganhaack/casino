@@ -250,15 +250,17 @@ and anything else is presentation only.
       `tables.js` with its own measured edge shown at the table. Your rank's
       limit still caps the bet; which tables exist and their rules are the
       same for everyone.
-- [x] **Casino floor lobby and ambient sound.** Home is now the floor: a
-      lobby of tiles grouped by area (blackjack pit, table games, roulette,
-      slot floor), one per table, wheel and machine, each showing its stakes,
-      headline rules and house edge or return, all read from the same rules
-      and exact/measured figures the games use. A tile seats you there and
-      flags a hand in play or pending free spins. The game tabs stay as
-      shortcuts (owner's choice). Quiet ambient sound per area (crowd murmur,
-      distant chips and cards in the pit, chimes on the slot floor),
-      synthesized in `sound.js`, off with the sound toggle, paused while the
+- [x] **Casino floor lobby and ambient sound.** Home is now a drawn map of
+      the casino floor: the blackjack pit, the main floor (American roulette,
+      Three Card Poker), a high limit salon (double-deck blackjack, European
+      roulette), a bank of cabinets per slot machine, the cashier cage
+      (Rewards) and the tournament room. Point at a spot (or tap it once) to see
+      its stakes, rules and house edge, all read from the same rules and
+      exact/measured figures the games use; click (or tap again) to sit down.
+      Spots flag a hand in play or pending free spins. Phones get a taller
+      layout. The game tabs stay as shortcuts. Quiet ambient sound per area:
+      synthesized background chatter, distant chips and cards in the pit,
+      chimes on the slot floor; off with the sound toggle, paused while the
       tab is hidden, started only after the first click.
 - [ ] **Shared tables online.** Friends sit at the same blackjack shoe (and
       roulette wheel): one server-side shoe, several seats, each player's own

@@ -432,7 +432,27 @@
     const current = await standings(store, userId, cur, now);
     if (!current) return { tourney: null };
     return { tourney: { config: TN, current, last: await standings(store, userId, prev, now),
+                        unclaimed: await unclaimedPrizes(store, userId, cur, now),
                         entry: entryView(await loadEntry(store, userId, cur)) } };
+  }
+
+  /** How many closed weeks back the page is told about prizes still unclaimed (tnClaim itself takes any closed week). */
+  const CLAIM_WEEKS = 8;
+  /** The caller's prizes from closed weeks that haven't been paid, newest first: [{ week, place, prize, of }]. */
+  async function unclaimedPrizes(store, userId, cur, now) {
+    const out = [];
+    let start = ECON.tourneyBounds(cur).start;
+    for (let i = 0; i < CLAIM_WEEKS; i++) {
+      const week = ECON.tourneyWeek(new Date(start.getTime() - 86400000));
+      start = ECON.tourneyBounds(week).start;
+      if (now < ECON.tourneyBounds(week).closes) continue;
+      const tn = await store.table(userId, ECON.tourneyTable(week));
+      if (!tn || tn.paid || tn.rounds < TN.rounds) continue;   // didn't play, already paid, or didn't finish (no place)
+      const st = await standings(store, userId, week, now);
+      const me = st && st.players.find(e => e.mine);
+      if (me && me.prize) out.push({ week, place: me.place, prize: me.prize, of: st.finishers });
+    }
+    return out;
   }
 
   /* ------------------------------------------------------------ economy -- */

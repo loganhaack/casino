@@ -345,40 +345,45 @@
   .todo .item2 .tx strong { display: block; }
   .todo .none { font-size: 13px; color: var(--text-dim); }
   /* The casino floor lobby: one tile per table / wheel / machine, grouped by area. */
-  .lobby { margin-top: 14px; display: flex; flex-direction: column; gap: 16px; }
-  .fl-area > .fl-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 2px 8px; }
-  .fl-area > .fl-head h3 { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--chip); }
-  .fl-area > .fl-head .mine { font: 12px var(--mono); color: var(--text-dim); }
-  .fl-area > .fl-head .mine .win { color: #6fd08c; } .fl-area > .fl-head .mine .lost { color: #f07a6a; }
-  .fl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-  .fl-tile {
-    position: relative; border-radius: 12px; padding: 0; cursor: pointer; overflow: hidden; text-align: left;
-    border: 1px solid rgba(255,255,255,.1); background: var(--panel); color: var(--text); font: inherit;
-    display: flex; flex-direction: column; transition: border-color .15s, transform .15s;
-  }
-  .fl-tile:hover, .fl-tile:focus-visible { border-color: var(--chip); transform: translateY(-2px); }
-  .fl-tile.here { border-color: rgba(232,197,71,.55); }
-  .fl-art { height: 92px; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 6px; position: relative; }
-  .fl-art.fl-felt { background: radial-gradient(ellipse 120% 140% at 50% -20%, #1b6b55 0%, var(--felt) 45%, var(--felt-dark) 100%); }
-  .fl-art.fl-felt::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -46px; height: 92px; border: 2px solid rgba(232,197,71,.35); border-radius: 50%; }
-  .fl-art.fl-felt.fl-blue { background: radial-gradient(ellipse 120% 140% at 50% -20%, #22558a 0%, #163a63 45%, #0d243f 100%); }
-  .fl-art.fl-felt.fl-red  { background: radial-gradient(ellipse 120% 140% at 50% -20%, #8a2a2a 0%, #5e1b1d 45%, #3a1012 100%); }
-  .fl-art .crd { width: 26px; height: 36px; border-radius: 4px; background: #f6f1e4; box-shadow: 0 2px 4px rgba(0,0,0,.4); position: relative; z-index: 1;
-    font: 700 12px/36px var(--mono); text-align: center; color: #1b1b1b; }
-  .fl-art .crd.r { color: #b3262b; }
-  .fl-art .crd.bk { background: repeating-linear-gradient(45deg, #7a1f2b 0 4px, #8f2633 4px 8px); border: 2px solid #f6f1e4; }
-  .fl-art .wheel { width: 70px; height: 70px; border-radius: 50%; border: 4px solid #6b4a1f; box-shadow: 0 2px 8px rgba(0,0,0,.5); position: relative; z-index: 1; }
-  .fl-art .wheel::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(#d9b45a, #7a5a22); }
-  .fl-art.slot { background: linear-gradient(#2a1f3d, #120d1c); }
-  .fl-art.slot .sym { width: 46px; height: 46px; background: #f4efe2; border-radius: 6px; padding: 3px; box-shadow: inset 0 0 6px rgba(0,0,0,.35); }
-  .fl-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
-  .fl-body .nm { font-weight: 700; font-size: 14px; }
-  .fl-body .rm { font-weight: 500; color: var(--text-dim); }
-  .fl-body .lim { font: 600 12px var(--mono); color: var(--chip); }
-  .fl-body .hd { font-size: 12px; color: rgba(255,255,255,.7); }
-  .fl-body .ed { font: 12px var(--mono); color: rgba(255,255,255,.6); margin-top: auto; padding-top: 4px; }
-  .fl-body .ed.worse { color: #f07a6a; }
-  .fl-tag { position: absolute; top: 8px; right: 8px; z-index: 2; font: 700 9px/1 var(--mono); letter-spacing: .06em; padding: 4px 6px; border-radius: 4px; background: rgba(0,0,0,.55); color: var(--chip); }
+  .fl-lobby { margin-top: 14px; }
+  .fl-map { width: 100%; height: auto; display: block; border-radius: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+  .fl-zone { fill: rgba(8,10,12,.42); stroke: rgba(232,197,71,.4); stroke-width: 2; stroke-dasharray: 8 6; }
+  .fl-zone.salon { fill: rgba(40,8,12,.55); stroke: rgba(232,197,71,.7); stroke-dasharray: none; }
+  .fl-zlbl { fill: var(--chip); font: 700 13px var(--mono); letter-spacing: .12em; }
+  .fl-lbl { fill: #f1ead7; font: 700 15px system-ui, sans-serif; pointer-events: none; }
+  .fl-lbl2 { fill: rgba(241,234,215,.7); font: 500 13px system-ui, sans-serif; pointer-events: none; }
+  .fl-sub { fill: var(--chip); font: 600 12px var(--mono); pointer-events: none; }
+  .fl-rail { fill: #4a2f14; stroke: #2a1a0a; stroke-width: 2; }
+  .fl-tray { fill: #1b1b1b; stroke: #6b4a1f; }
+  .fl-line { fill: none; stroke: rgba(232,197,71,.45); stroke-width: 1.5; }
+  .fl-card { fill: #f6f1e4; stroke: rgba(0,0,0,.4); }
+  .fl-seat { fill: #2a1f14; stroke: #8a6a3a; stroke-width: 1.5; }
+  .fl-grid { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.35); stroke-width: .8; }
+  .fl-grid.r { fill: rgba(179,38,43,.35); }
+  .fl-wood { fill: #6b4a1f; stroke: #2a1a0a; stroke-width: 2; }
+  .fl-hub { fill: #d9b45a; stroke: #7a5a22; stroke-width: 2; }
+  .fl-bankbase { fill: rgba(0,0,0,.45); stroke: rgba(255,255,255,.12); }
+  .fl-roomr { fill: rgba(8,10,12,.6); stroke: rgba(232,197,71,.55); stroke-width: 2; }
+  .fl-spot { cursor: pointer; outline: none; }
+  .fl-spot .fl-hl { transition: stroke .15s, stroke-width .15s; }
+  .fl-spot:hover .fl-hl, .fl-spot:focus-visible .fl-hl, .fl-spot.sel .fl-hl { stroke: #ffd977; stroke-width: 3; }
+  .fl-spot:hover, .fl-spot:focus-visible, .fl-spot.sel { filter: drop-shadow(0 0 8px rgba(255,217,119,.55)); }
+  .fl-spot.here .fl-hl { stroke: rgba(232,197,71,.8); stroke-width: 2; }
+  .fl-tagm rect { fill: rgba(0,0,0,.75); stroke: var(--chip); }
+  .fl-tagt { fill: var(--chip); font: 700 10px var(--mono); letter-spacing: .06em; }
+  .fl-info { margin-top: 10px; min-height: 64px; }
+  .fl-hint { font-size: 13px; color: var(--text-dim); padding: 12px 4px; }
+  .fl-card2 { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid rgba(232,197,71,.35); }
+  .fl-card2 .tx { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .fl-card2 .nm { font-weight: 700; font-size: 15px; }
+  .fl-card2 .rm { font-weight: 500; color: var(--text-dim); }
+  .fl-card2 .lim { font: 600 12px var(--mono); color: var(--chip); }
+  .fl-card2 .hd { font-size: 12px; color: rgba(255,255,255,.75); }
+  .fl-card2 .ed { font: 12px var(--mono); color: rgba(255,255,255,.65); }
+  .fl-card2 .ed.worse { color: #f07a6a; }
+  .fl-badge { font: 700 9px/1 var(--mono); padding: 3px 5px; border-radius: 4px; background: rgba(232,197,71,.15); color: var(--chip); vertical-align: 2px; }
+  .tn-claim { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(232,197,71,.5); background: rgba(232,197,71,.08); display: flex; flex-direction: column; gap: 8px; }
+  .tn-claim .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .qhard { display: inline-block; font: 700 9px/1 var(--mono); letter-spacing: .08em; color: #1a1205; background: linear-gradient(#ffd977, #e0a92e); border-radius: 3px; padding: 3px 5px; margin-right: 6px; vertical-align: 1px; }
   .mode.tnb { background: linear-gradient(#ffd977, #d99a1e); color: #1a1205; border-color: #f3c95a; font-weight: 700; }
   .tn-entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
@@ -524,15 +529,8 @@
     .home-hero { grid-template-columns: 1fr; gap: 8px; }
     #homeRank { display: none; }   /* the header already shows chips and level; get to the floor sooner */
     .home-hero .big { font-size: 24px; }
-    .lobby { margin-top: 8px; gap: 12px; }
-    .fl-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
-    .fl-art { height: 64px; }
-    .fl-art .wheel { width: 50px; height: 50px; }
-    .fl-art.slot .sym { width: 34px; height: 34px; }
-    .fl-art .crd { width: 20px; height: 28px; font-size: 10px; line-height: 28px; }
-    .fl-body { padding: 8px 9px 9px; }
-    .fl-body .nm { font-size: 13px; }
-    .fl-body .hd { font-size: 11px; }
+    .fl-lobby { margin-top: 8px; }
+    .fl-card2 { flex-wrap: wrap; }
     .rank { flex: 1; min-width: 0; }
     .eventbar { margin: 0 0 8px; padding: 6px 10px; font-size: 12px; }
 
@@ -896,7 +894,7 @@
         <div class="todo" id="homeTodo"></div>
       </div>
     </div>
-    <div class="lobby" id="lobby" aria-label="Casino floor"></div>
+    <div class="fl-lobby" id="lobby"></div>
     <div class="panel acct" id="homeAccount" style="margin-top:14px"></div>
     <div class="grid2">
       <div class="panel">
@@ -2835,7 +2833,6 @@ function econLevelUpNote(e) {
 
 const pct2 = x => (100 * x).toFixed(2) + '%';
 const limTxt = (min, max) => `${min.toLocaleString()} &ndash; ${max != null ? max.toLocaleString() : 'your limit'}`;
-const netHTML = net => `<span class="${net > 0 ? 'win' : net < 0 ? 'lost' : ''}">${net >= 0 ? '+' : ''}${net.toLocaleString()}</span>`;
 
 /** Stakes, headline rules and edge of one blackjack table (the pit picker and the lobby share it). */
 function bjTileInfo(id) {
@@ -2857,78 +2854,199 @@ function rlWheelEdges(id) {
 
 const bjSt = id => (online() ? G().ts[id] : S[id]) || {};
 const lobbySlot = k => { const s = online() ? G().slots : S.slots; return (s && s.m && s.m[k]) || {}; };
-const cardsHTML = cs => cs.map(c => c === 'bk' ? '<span class="crd bk"></span>'
-  : `<span class="crd${/[♥♦]/.test(c) ? ' r' : ''}">${c}</span>`).join('');
-
 const LOBBY = [
   { area: 'Blackjack pit',
-    mine: () => { const ids = BJ_IDS.filter(t => FLOOR[t].game === 'bj');
-      return { n: ids.reduce((a, t) => a + S[t].stats.rounds, 0), net: ids.reduce((a, t) => a + S[t].stats.net, 0), unit: 'rounds' }; },
     tiles: () => BJ_IDS.filter(id => FLOOR[id].game === 'bj').map(id => {
       const i = bjTileInfo(id), f = FLOOR[id];
       return { key: id, name: 'Blackjack', room: f.room, lim: i.lim, head: i.head + ' &middot; dealer peeks',
         edge: i.edge + ' with basic strategy', worse: i.worse,
-        art: 'fl-felt' + (f.min >= 100 ? ' fl-red' : f.max != null ? ' fl-blue' : ''), cards: ['A♠', 'K♥'],
         tag: bjSt(id).round ? 'HAND IN PLAY' : '', here: S.bjSeat === id };
     }) },
   { area: 'Table games',
-    mine: () => ({ n: S.fb.stats.rounds + S.stats.hands, net: S.fb.stats.net + S.stats.net, unit: 'rounds' }),
     tiles: () => {
       const fb = BJ_TABLES.fb, r = fb.rules, tc = TABLE_RULES.tcp;
       return [
         { key: 'fb', name: 'Free Bet Blackjack', room: FLOOR.fb.room, lim: limTxt(FLOOR.fb.min, FLOOR.fb.max),
           head: `${r.decks} decks &middot; free doubles and splits &middot; dealer 22 pushes`,
           edge: `${pct2(fb.edge)} edge with its strategy &middot; Pot of Gold ${pct2(TABLE_RULES.fbPotOfGoldEdge)}`,
-          art: 'fl-felt', cards: ['10♦', 'bk'], tag: bjSt('fb').round ? 'HAND IN PLAY' : '' },
+          tag: bjSt('fb').round ? 'HAND IN PLAY' : '' },
         { key: 'tcp', name: 'Three Card Poker', room: 'Main floor', lim: limTxt(tc.minBet, null),
           head: 'Ante and Play &middot; Pair Plus &middot; 6 Card Bonus',
-          edge: `${pct2(TABLE_RULES.tcpHouseEdge.ante)} of the ante, exact`,
-          art: 'fl-felt fl-blue', cards: ['Q♣', 'J♣', '10♣'] },
+          edge: `${pct2(TABLE_RULES.tcpHouseEdge.ante)} of the ante, exact` },
       ];
     } },
   { area: 'Roulette',
-    mine: () => ({ n: S.rl.stats.spins, net: S.rl.stats.net, unit: 'spins' }),
     tiles: () => ROULETTE.WHEEL_IDS.map(id => {
       const w = ROULETTE.WHEELS[id], f = FLOOR['rl_' + id];
       return { key: 'rl:' + id, name: w.name.replace(/ \(.*\)$/, '') + ' roulette', room: f.room,
         lim: `from ${f.min} a spin`, head: `${w.pockets} pockets &middot; ${w.name.replace(/^.*\((.*)\)$/, '$1')}`,
-        edge: rlWheelEdges(id) + ', exact', art: 'fl-felt' + (id === 'european' ? ' fl-red' : ''), wheel: w,
+        edge: rlWheelEdges(id) + ', exact',
         here: RLS().wheel === id };
     }) },
   { area: 'Slot floor',
-    mine: () => ({ n: SLOTS.MACHINE_IDS.reduce((n, k) => n + S.slots.m[k].stats.paid, 0), net: slotsNet(S), unit: 'spins' }),
     tiles: () => SLOTS.MACHINE_IDS.map(k => {
       const m = SLOTS.MACHINES[k], p = SLOTS.PAR[k];
       return { key: 'slot:' + k, name: m.name, room: '', lim: `from ${SLOTS.totalBet(m, m.kind === 'classic' ? m.bet.min : 1)} a spin`,
         head: `${slotKindLabel(m)} &middot; wins 1 spin in ${(1 / p.hit).toFixed(1)}${p.sd > 8 ? ' &middot; very volatile' : ''}`,
-        edge: `${(100 * p.rtp).toFixed(2)}% return, exact`, slot: k,
+        edge: `${(100 * p.rtp).toFixed(2)}% return, exact`,
         tag: lobbySlot(k).free ? 'FREE SPINS' : '', here: SLS().machine === k };
     }) },
 ];
 
-function lobbyArt(t) {
-  if (t.slot) return `<div class="fl-art slot sl-t-${t.slot}">${SL_PREVIEW[t.slot].map(x => SLOT_ART.html(t.slot, x)).join('')}</div>`;
-  if (t.wheel) {   // the pockets in wheel order (37 is 00), so each wheel looks like itself
-    const n = t.wheel.order.length;
-    const col = p => p === 0 || p === 37 ? '#1f7a3e' : ROULETTE.RED.has(p) ? '#b3262b' : '#151515';
-    const stops = t.wheel.order.map((p, i) => `${col(p)} ${(360 * i / n).toFixed(2)}deg ${(360 * (i + 1) / n).toFixed(2)}deg`).join(',');
-    return `<div class="fl-art ${t.art}"><span class="wheel" style="background:conic-gradient(${stops})"></span></div>`;
+/* The floor map: the lobby drawn as a casino floor plan (SVG). Each table,
+   wheel and slot bank is a spot you can click; hovering (or a first tap on a
+   touch screen) shows its stakes, rules and edge below the map. Two layouts:
+   wide for desktops, tall for phones, so labels stay readable. */
+const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
+const FL_SLOT = { gilded: ['#e8c547', '#3a2a08'], galleon: ['#38a3d1', '#0b2433'], lantern: ['#e0463a', '#3a0d0b'], forge: ['#ff7a1a', '#2b1208'] };
+const FL_SHORT = { bj: ['Blackjack', 'Main floor'], bjlo: ['Blackjack', 'Low limit 6:5'], bjhi: ['Blackjack', 'High limit'], fb: ['Free Bet', 'Blackjack'],
+  tcp: ['Three Card', 'Poker'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
+const FL_LAYOUT = {
+  wide: { w: 1000, h: 720,
+    zones: [{ x: 20, y: 20, w: 470, h: 260, label: 'Blackjack pit' }, { x: 20, y: 300, w: 470, h: 190, label: 'Main floor' },
+            { x: 20, y: 510, w: 470, h: 190, label: 'High limit salon', salon: true }, { x: 510, y: 20, w: 470, h: 470, label: 'Slot floor' }],
+    rooms: [{ key: 'go:rewards', x: 510, y: 510, w: 225, h: 190, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
+            { key: 'go:tourney', x: 755, y: 510, w: 225, h: 190, label: 'Tournament room', sub: 'Weekly, same chips for all' }],
+    at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], 'rl:american': [140, 375], tcp: [370, 365], bjhi: [140, 580], 'rl:european': [370, 590] },
+    banks: { x: 545, y: 75, w: 400, dy: 110, cabs: 7 } },
+  tall: { w: 600, h: 1140,
+    zones: [{ x: 15, y: 15, w: 570, h: 250, label: 'Blackjack pit' }, { x: 15, y: 280, w: 570, h: 180, label: 'Main floor' },
+            { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true }, { x: 15, y: 680, w: 570, h: 310, label: 'Slot floor' }],
+    rooms: [{ key: 'go:rewards', x: 15, y: 1005, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
+            { key: 'go:tourney', x: 308, y: 1005, w: 277, h: 120, label: 'Tournament room', sub: 'Same chips for all' }],
+    at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], 'rl:american': [160, 365], tcp: [440, 355], bjhi: [160, 550], 'rl:european': [440, 560] },
+    banks: { x: 45, y: 730, w: 510, dy: 64, cabs: 8 } },
+};
+let flSel = null, flHover = null, flPointer = 'mouse';   // selected (touch) / pointed-at spot; how the player points
+
+const flText = (x, y, s, cls, anchor) => `<text x="${x}" y="${y}" class="${cls}"${anchor ? ` text-anchor="${anchor}"` : ''}>${s}</text>`;
+function flTag(x, y, s) {
+  const w = s.length * 7.2 + 12;
+  return `<g class="fl-tagm"><rect x="${x - w / 2}" y="${y - 11}" width="${w}" height="16" rx="4"/>${flText(x, y + 1, s, 'fl-tagt', 'middle')}</g>`;
+}
+/** A kidney-shaped card table at (x, y): dealer along the flat edge, seats around the curve. */
+function flCardTable(t, x, y, cards) {
+  const r = 62, top = y - 22;
+  let s = `<path class="fl-rail" d="M${x - r - 7} ${top - 4} H${x + r + 7} A${r + 7} ${r + 7} 0 0 1 ${x - r - 7} ${top - 4} Z"/>` +
+    `<path class="fl-hl" fill="${FL_FELT[t.key]}" d="M${x - r} ${top} H${x + r} A${r} ${r} 0 0 1 ${x - r} ${top} Z"/>` +
+    `<rect x="${x - 18}" y="${top + 2}" width="36" height="8" rx="2" class="fl-tray"/>` +
+    `<path d="M${x - 40} ${top + 14} A40 40 0 0 0 ${x + 40} ${top + 14}" class="fl-line"/>`;
+  cards.forEach((c, i) => {
+    const cx = x - (cards.length - 1) * 8 + i * 16;
+    s += `<rect x="${cx - 6}" y="${top + 22}" width="12" height="17" rx="2" class="fl-card"/>`;
+  });
+  for (let i = 0; i < 5; i++) {   // seats
+    const a = Math.PI * (0.2 + 0.6 * i / 4);
+    s += `<circle cx="${(x + Math.cos(a) * (r + 13)).toFixed(1)}" cy="${(top + Math.sin(a) * (r + 13)).toFixed(1)}" r="7" class="fl-seat"/>`;
   }
-  return `<div class="fl-art ${t.art}">${cardsHTML(t.cards)}</div>`;
+  return s;
+}
+/** A roulette table: the layout felt with the wheel (its real pocket order) at one end. */
+function flRoulette(t, x, y) {
+  const w = ROULETTE.WHEELS[t.key.slice(3)], n = w.order.length, wx = x - 52, R = 27;
+  let s = `<rect x="${x - 82}" y="${y - 34}" width="164" height="68" rx="30" class="fl-rail"/>` +
+    `<rect x="${x - 76}" y="${y - 28}" width="152" height="56" rx="25" fill="${FL_FELT[t.key]}" class="fl-hl"/>`;
+  for (let c = 0; c < 3; c++) for (let k = 0; k < 6; k++) {   // a hint of the number grid
+    s += `<rect x="${x - 16 + k * 14}" y="${y - 20 + c * 13}" width="12" height="11" class="fl-grid${(c + k) % 2 ? ' r' : ''}"/>`;
+  }
+  s += `<circle cx="${wx}" cy="${y}" r="${R + 4}" class="fl-wood"/>`;
+  w.order.forEach((p, i) => {
+    const a0 = 2 * Math.PI * i / n, a1 = 2 * Math.PI * (i + 1) / n;
+    const col = p === 0 || p === 37 ? '#1f7a3e' : ROULETTE.RED.has(p) ? '#b3262b' : '#151515';
+    s += `<path fill="${col}" d="M${wx} ${y} L${(wx + R * Math.cos(a0)).toFixed(2)} ${(y + R * Math.sin(a0)).toFixed(2)} A${R} ${R} 0 0 1 ${(wx + R * Math.cos(a1)).toFixed(2)} ${(y + R * Math.sin(a1)).toFixed(2)} Z"/>`;
+  });
+  return s + `<circle cx="${wx}" cy="${y}" r="10" class="fl-hub"/>`;
+}
+/** A bank of one machine's cabinets, screens lit with its symbols. */
+function flBank(t, x, y, w, cabs) {
+  const k = t.key.slice(5), [glow, dark] = FL_SLOT[k], cw = w / cabs, syms = SL_PREVIEW[k];
+  let s = `<rect x="${x - 6}" y="${y - 6}" width="${w + 12}" height="58" rx="6" class="fl-bankbase fl-hl"/>`;
+  for (let i = 0; i < cabs; i++) {
+    const cx = x + i * cw + 3, sw = cw - 6;
+    s += `<rect x="${cx}" y="${y}" width="${sw}" height="46" rx="4" fill="${dark}" stroke="${glow}" stroke-opacity=".55"/>` +
+      `<rect x="${cx + 3}" y="${y + 4}" width="${sw - 6}" height="${Math.min(sw - 6, 26)}" rx="2" fill="#f4efe2"/>` +
+      `<use href="#sa-${k}-${syms[i % syms.length]}" x="${cx + 4}" y="${y + 5}" width="${sw - 8}" height="${Math.min(sw - 8, 24)}"/>` +
+      `<rect x="${cx + 5}" y="${y + 35}" width="${sw - 10}" height="5" rx="2" fill="${glow}" opacity=".8"/>`;
+  }
+  return s;
 }
 
 function renderLobby() {
   SLOT_ART.install();
-  $('lobby').innerHTML = LOBBY.map(a => {
-    const m = a.mine();
-    return `<div class="fl-area"><div class="fl-head"><h3>${a.area}</h3>` +
-      `<span class="mine">${m.n ? `You: ${m.n.toLocaleString()} ${m.unit}, net ${netHTML(m.net)}` : 'Not played yet'}</span></div>` +
-      '<div class="fl-tiles">' + a.tiles().map(t =>
-        `<button class="fl-tile${t.here ? ' here' : ''}" data-lobby="${t.key}">${t.tag ? `<span class="fl-tag">${t.tag}</span>` : ''}${lobbyArt(t)}` +
-        `<span class="fl-body"><span class="nm">${t.name}${t.room ? ` <span class="rm">&middot; ${t.room}</span>` : ''}</span>` +
-        `<span class="lim">${t.lim}</span><span class="hd">${t.head}</span><span class="ed${t.worse ? ' worse' : ''}">${t.edge}</span></span></button>`
-      ).join('') + '</div></div>';
-  }).join('');
+  const tiles = {};
+  for (const a of LOBBY) for (const t of a.tiles()) tiles[t.key] = t;
+  const L = FL_LAYOUT[typeof window !== 'undefined' && window.innerWidth < 700 ? 'tall' : 'wide'];
+  let svg = '<defs><pattern id="flCarpet" width="36" height="36" patternUnits="userSpaceOnUse">' +
+    '<rect width="36" height="36" fill="#2b1317"/><path d="M18 3 L33 18 L18 33 L3 18 Z" fill="none" stroke="#4a2228" stroke-width="2"/>' +
+    '<circle cx="18" cy="18" r="3" fill="#6b4a1f"/><circle cx="0" cy="0" r="2" fill="#5a2a30"/><circle cx="36" cy="36" r="2" fill="#5a2a30"/></pattern></defs>' +
+    `<rect width="${L.w}" height="${L.h}" rx="14" fill="url(#flCarpet)"/>`;
+  for (const z of L.zones) {
+    svg += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="12" class="fl-zone${z.salon ? ' salon' : ''}"/>` +
+      flText(z.x + 14, z.y + 22, z.label.toUpperCase(), 'fl-zlbl');
+  }
+  const spot = (t, body, lx, ly) => {
+    const sh = FL_SHORT[t.key] || [t.name, ''];
+    return `<g class="fl-spot${t.here ? ' here' : ''}${flSel === t.key ? ' sel' : ''}" data-fl="${t.key}" tabindex="0" role="button" ` +
+      `aria-label="${t.name}${t.room ? ', ' + t.room : ''}: ${t.lim.replace('&ndash;', 'to')}">${body}` +
+      flText(lx, ly, sh[0], 'fl-lbl', 'middle') + flText(lx, ly + 17, sh[1], 'fl-lbl2', 'middle') +
+      flText(lx, ly + 33, t.lim, 'fl-sub', 'middle') + (t.tag ? flTag(lx, ly - 110, t.tag) : '') + '</g>';
+  };
+  for (const key of ['bj', 'bjlo', 'fb', 'bjhi', 'tcp']) {
+    const t = tiles[key], [x, y] = L.at[key];
+    if (!t) continue;
+    const cards = key === 'tcp' ? [0, 1, 2] : [0, 1];
+    svg += spot(t, flCardTable(t, x, y, cards), x, y + 72);
+  }
+  for (const key of ['rl:american', 'rl:european']) {
+    const t = tiles[key], [x, y] = L.at[key];
+    if (t) svg += spot(t, flRoulette(t, x, y), x, y + 54);
+  }
+  SLOTS.MACHINE_IDS.forEach((k, i) => {
+    const t = tiles['slot:' + k], B = L.banks, y = B.y + i * B.dy;
+    if (!t) return;
+    svg += `<g class="fl-spot${t.here ? ' here' : ''}${flSel === t.key ? ' sel' : ''}" data-fl="${t.key}" tabindex="0" role="button" aria-label="${t.name}: ${t.lim}">` +
+      flBank(t, B.x, y, B.w * 0.62, B.cabs - 2) +
+      flText(B.x + B.w * 0.62 + 16, y + 17, t.name, 'fl-lbl') + flText(B.x + B.w * 0.62 + 16, y + 34, t.lim, 'fl-sub') +
+      (t.tag ? flTag(B.x + B.w * 0.62 + 50, y + 50, t.tag) : '') + '</g>';
+  });
+  for (const r of L.rooms) {
+    svg += `<g class="fl-spot fl-room" data-fl="${r.key}" tabindex="0" role="button" aria-label="${r.label}: ${r.sub}">` +
+      `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12" class="fl-roomr fl-hl"/>` +
+      flText(r.x + r.w / 2, r.y + r.h / 2 - 2, r.label, 'fl-lbl', 'middle') + flText(r.x + r.w / 2, r.y + r.h / 2 + 18, r.sub, 'fl-lbl2', 'middle') + '</g>';
+  }
+  $('lobby').innerHTML = `<svg class="fl-map" viewBox="0 0 ${L.w} ${L.h}" role="img" aria-label="Casino floor map">${svg}</svg>` +
+    '<div class="fl-info" id="flInfo" aria-live="polite"></div>';
+  flInfo(tiles[flSel || flHover] || null);
+  lobbyTiles = tiles;
+}
+let lobbyTiles = {};
+
+/** The panel under the map: the hovered / selected spot's stakes, rules and edge. */
+function flInfo(t) {
+  const el = $('flInfo');
+  if (!el) return;
+  if (!t) {
+    el.innerHTML = '<div class="fl-hint">' + (flPointer === 'touch' ? 'Tap a table or machine to see its stakes, rules and house edge; tap again to sit down.'
+      : 'Point at a table or machine to see its stakes, rules and house edge. Click to sit down.') + '</div>';
+    return;
+  }
+  el.innerHTML = `<div class="fl-card2"><div class="tx"><div class="nm">${t.name}${t.room ? ` <span class="rm">&middot; ${t.room}</span>` : ''}` +
+    `${t.tag ? ` <span class="fl-badge">${t.tag}</span>` : ''}</div>` +
+    `<div class="lim">${t.lim}</div><div class="hd">${t.head}</div><div class="ed${t.worse ? ' worse' : ''}">${t.edge}</div></div>` +
+    `<button class="btn-sm" data-flgo="${t.key}">Sit down</button></div>`;
+}
+
+/** Click / tap / key on the map. A mouse click sits you down; a first tap on a touch screen shows the details. */
+function flActivate(key) {
+  if (key.startsWith('go:')) { showGame(key.slice(3)); if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0); return; }
+  if (flPointer === 'touch' && flSel !== key) {
+    flSel = key;
+    document.querySelectorAll('.fl-spot').forEach(g => g.classList.toggle('sel', g.dataset.fl === key));
+    flInfo(lobbyTiles[key]);
+    return;
+  }
+  flSel = null;
+  lobbyGo(key);
 }
 
 /** Take a seat at a lobby tile. A game refuses a switch it can't make right now (mid-spin, free spins elsewhere). */
@@ -2974,6 +3092,11 @@ function renderHome() {
   if (econRescueReady()) {
     todo.push(`<div class="item2"><span class="ic">${NOTE_ICON.rescue}</span><div class="tx"><strong>Rescue Wheel</strong>Free while you're under ${ECON.WHEELS.rescue.availableBelow} chips.</div>` +
       `<button class="btn-sm" data-go="rewards">Spin</button></div>`);
+  }
+  const tu = (cloudOn() && auth && TNB.data && TNB.data.unclaimed) || [];
+  for (const p of tu) {
+    todo.push(`<div class="item2"><span class="ic">&#127942;</span><div class="tx"><strong>Tournament prize</strong>${tnOrdinal(p.place)} of ${p.of}, week of ${tnWeekName(p.week)}.</div>` +
+      `<button class="btn-sm" data-tnclaim="${p.week}">Claim ${p.prize.toLocaleString()}</button></div>`);
   }
   const te = online() && ON.tn && ON.tn.entry && TNB.data && ON.tn.entry;
   if (te && !te.finished) {
@@ -3635,22 +3758,37 @@ async function tnLoadBoard(force) {
   } catch (e) { TNB.msg = 'Couldn\'t reach the server. Try again in a moment.'; }
   TNB.loading = false;
   if (S.game === 'tourney') tnRender();
+  if (S.game === 'home') renderHome();
   renderTnBadge();
 }
 
 /** After sign-in: mention a prize waiting from last week. */
 function tnBootCheck() {
   tnLoadBoard(true).then(() => {
-    const L = TNB.data && TNB.data.last, me = L && L.final && L.players.find(p => p.mine);
-    if (me && me.prize && !me.paid) toast('chips', 'Tournament prize waiting', `You finished ${tnOrdinal(me.place)} last week: ${me.prize.toLocaleString()} chips. Claim it on the Tournament tab.`);
+    const u = (TNB.data && TNB.data.unclaimed) || [];
+    if (u.length) toast('chips', 'Tournament prize waiting', u.length === 1
+      ? `You finished ${tnOrdinal(u[0].place)} in the week of ${tnWeekName(u[0].week)}: ${u[0].prize.toLocaleString()} chips. Claim it on the Tournament tab or Home.`
+      : `${u.length} tournament prizes (${u.reduce((a, p) => a + p.prize, 0).toLocaleString()} chips). Claim them on the Tournament tab or Home.`);
   });
 }
 
 function tnShow() { tnRender(); tnLoadBoard(false); }
 
+/** 'Nov 16' for a tournament week key. */
+const tnWeekName = (w) => new Date(Date.UTC(+w.slice(0, 4), +w.slice(4, 6) - 1, +w.slice(6, 8))).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+/** Prizes from closed weeks that haven't been claimed (the server lists them), as claim rows. */
+function tnUnclaimedHTML() {
+  const u = (TNB.data && TNB.data.unclaimed) || [];
+  if (!u.length) return '';
+  return '<div class="tn-claim">' + u.map(p => `<div class="row"><span>&#127942; <strong>${tnOrdinal(p.place)} of ${p.of}</strong> in the week of ${tnWeekName(p.week)}</span>` +
+    `<button class="btn-sm" data-tnclaim="${p.week}">Claim ${p.prize.toLocaleString()}</button></div>`).join('') +
+    (online() ? '' : '<div class="sub">Switch to <strong>Online</strong> (under your chips) to claim: prizes go to your online chips.</div>') + '</div>';
+}
+
 async function tnClaim(week) {
+  if (!online()) { toast('info', 'Switch to Online to claim', 'Prizes are paid into your online chips. Use the Online button under your chips, then claim.'); return; }
   const d = await onEcon({ op: 'tnClaim', week });
-  if (!d) return;
+  if (!d) { toast('info', 'One moment', 'Finish what is in progress, then claim.'); return; }
   if (d.ok) {
     toast('chips', `Tournament: ${tnOrdinal(d.prize.place)} place`, `+${d.prize.prize.toLocaleString()} chips${d.prize.place <= 3 ? ' and a trophy for your profile' : ''}.`);
     sfx('win');
@@ -3684,15 +3822,15 @@ function tnRender() {
     return;
   }
   if (!online() || !e) {
-    $('tnEntry').innerHTML = '<p class="sub" style="margin:10px 0 0">Switch to <strong>Online</strong> (the button under your chips) to play the tournament.</p>';
+    $('tnEntry').innerHTML = tnUnclaimedHTML() + '<p class="sub" style="margin:10px 0 0">Switch to <strong>Online</strong> (the button under your chips) to play the tournament.</p>';
   } else {
     const pct = Math.min(100, 100 * e.rounds / e.of);
-    const status = e.finished ? `<p class="sub" style="margin:0">Done: you played all ${e.of} rounds. Final stack ${e.chips.toLocaleString()}. Results are final when the week closes.</p>`
+    const status = e.finished ? `<p class="sub" style="margin:0">Done: you played all ${e.of} rounds. Final stack ${e.chips.toLocaleString()}. Results are final when the week closes (Monday 00:00 Eastern, in ${fmtWait(Date.parse(e.closes) - Date.now())}); then a Claim button for your prize appears here and on Home.</p>`
       : e.rounds >= e.of ? '<p class="sub" style="margin:0">All rounds played: finish the round you have open.</p>'
       : `<p class="sub" style="margin:0">${e.of - e.rounds} round${e.of - e.rounds === 1 ? '' : 's'} to go. Every round of any game counts (free spins don't).</p>`;
     const btn = tnOn() ? '<button class="btn-sm ghost" data-tnset="0">Back to my chips</button>'
       : e.finished ? '' : `<button class="btn-sm" data-tnset="1">${e.entered ? 'Keep playing' : 'Enter the tournament'}</button>`;
-    $('tnEntry').innerHTML = '<div class="tn-entry">' +
+    $('tnEntry').innerHTML = tnUnclaimedHTML() + '<div class="tn-entry">' +
       `<div><div class="k">Tournament stack</div><div class="v">${e.chips.toLocaleString()}</div></div>` +
       `<div><div class="k">Rounds</div><div class="v">${e.rounds} / ${e.of}</div></div>` +
       `<div><div class="k">Limit per bet</div><div class="v">${e.maxBet.toLocaleString()}</div></div></div>` +
@@ -5458,10 +5596,28 @@ $('rlWheels').onclick = (e) => {
   const t = e.target && e.target.closest ? e.target.closest('[data-rlw]') : null;
   if (t) rlPickWheel(t.dataset.rlw);
 };
-$('lobby').onclick = (e) => {
-  const t = e.target && e.target.closest ? e.target.closest('[data-lobby]') : null;
-  if (t) lobbyGo(t.dataset.lobby);
-};
+{
+  const lob = $('lobby'), spotOf = (e) => (e.target && e.target.closest ? e.target.closest('[data-fl]') : null);
+  lob.addEventListener('pointerdown', (e) => { flPointer = e.pointerType === 'touch' || e.pointerType === 'pen' ? 'touch' : 'mouse'; });
+  lob.addEventListener('click', (e) => {
+    const go = e.target && e.target.closest ? e.target.closest('[data-flgo]') : null;
+    if (go) { flSel = null; lobbyGo(go.dataset.flgo); return; }
+    const g = spotOf(e);
+    if (g) flActivate(g.dataset.fl);
+  });
+  lob.addEventListener('keydown', (e) => {
+    const g = spotOf(e);
+    if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flPointer = 'keyboard'; flActivate(g.dataset.fl); }
+  });
+  const show = (e) => { const g = spotOf(e); if (g && lobbyTiles[g.dataset.fl] && flPointer !== 'touch') { flHover = g.dataset.fl; flInfo(lobbyTiles[flHover]); } };
+  lob.addEventListener('mouseover', show);
+  lob.addEventListener('focusin', show);
+  let wide = null;   // swap between the wide and tall map when the window crosses the breakpoint
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => {
+    const w = window.innerWidth >= 700;
+    if (w !== wide) { wide = w; if (S.game === 'home') renderLobby(); }
+  });
+}
 $('rlSpin').onclick = () => rlSpinClick();
 $('rlClear').onclick = () => { if (animBusy()) return; rlUndoStack.push(JSON.stringify(RLS().bets)); RLS().bets = {}; rlDrawChips(); };
 $('rlUndo').onclick = () => { if (animBusy() || !rlUndoStack.length) return; RLS().bets = JSON.parse(rlUndoStack.pop()); rlDrawChips(); };
@@ -5486,6 +5642,10 @@ $('game-tourney').onclick = (e) => {
   else if (el.dataset.tnclaim) tnClaim(el.dataset.tnclaim);
   else if (el.dataset.tnv) { TNB.view = el.dataset.tnv; tnRender(); }
 };
+$('homeTodo').addEventListener('click', (e) => {   // a tournament prize waiting, claimed from Home
+  const el = e.target && e.target.closest ? e.target.closest('[data-tnclaim]') : null;
+  if (el) tnClaim(el.dataset.tnclaim);
+});
 $('tnBadge').onclick = () => tnSet(false);
 
 /* ---------- players wiring ---------- */
