@@ -26,7 +26,7 @@ node test-blackjack-payouts.js # real page code: chip accounting, house edge, de
 node test-economy.js           # wheels, quests, events, ledger, "deal is indifferent to who you are", ~30s
 node enumerate-slots.js        # exact slot PAR sheets, every reel-stop combination (3.2 billion, multi-threaded), ~2min; fails if SLOTS.PAR drifts
 node test-slots.js             # real page code: slot chip accounting, RTP within 4 SE, free spins + reload, ~3min
-node test-roulette.js          # layout + exact odds, settle vs brute force, uniform pockets, page accounting, ~2min
+node test-roulette.js          # layout + exact odds, settle vs brute force, uniform pockets, page accounting, ~3min
 node enumerate-paigow.js       # every 7-card hand (52-card textbook check, then 154M joker-deck hands), side-bet edges exact, ~10s
 node test-paigow.js [rounds]   # joker rules, evaluator cross-checks, house way, settle, simulated ante edge, page accounting, ~2min
 node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/tables/economy into supabase/functions/_shared/
@@ -350,7 +350,11 @@ function runs slots without jackpots (`store.pool()` returns null).
 `sound.js` (`SFX`) synthesizes every sound with Web Audio; quiet, toggle in
 the header, preference in `casino.sound.v1`. The page calls `sfx(name, ms)`,
 which is a no-op without audio (Node harnesses). `bigHit()` is the
-full-screen popup (jackpots, slot wins of 25x+, table wins of 15x+). Both are
+full-screen popup (jackpots, slot wins of 25x+, table wins of 15x+). With
+`ramp` (owner's request) the amount counts up slowly from zero and the title
+steps Big -> Huge -> Mega -> Epic as it passes each multiple of the bet
+(`BH_LADDER`), so the size is a surprise until it stops; a click skips, a
+second collects. Both are
 presentation only and run after a result is settled; nothing reads them.
 `SFX.ambient(area)` (`floor` / `pit` / `slots`, or null) is the
 background: now and then the games' own chip click, card snap and floor
@@ -475,7 +479,7 @@ was considered and dropped by the owner.
 
 Owner's queue (2026-12-02): Pai Gow (done), star tournaments (stars scale with
 the win), more slot machines, video poker, baccarat, craps, a vector-art
-visual overhaul, a slow ramping count-up for big wins, then shared tables.
+visual overhaul, then shared tables.
 Friend lists: still undecided.
 
 Edge checks in both payout harnesses fail only beyond 4 standard errors

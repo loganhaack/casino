@@ -828,6 +828,8 @@
   .bh-major .bh-box { border-color: #c38bff; box-shadow: 0 0 80px rgba(170,100,255,.8), inset 0 0 30px rgba(0,0,0,.6); }
   .bh-title { font: 900 clamp(28px, 9vw, 66px)/1 'Arial Black', Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase;
     color: #fff3b0; text-shadow: 0 0 18px #ff9d00, 0 4px 0 #000; }
+  .bh-title.bh-up { animation: bhUp .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bhUp { 0% { transform: scale(.6); filter: brightness(2.2); } 60% { transform: scale(1.18); } 100% { transform: scale(1); filter: none; } }
   .bh-amt { font: 800 clamp(30px, 10vw, 76px)/1.1 var(--mono); color: #ffd23b; text-shadow: 0 0 16px #ffb300, 0 3px 0 #000; margin: 12px 0 6px; }
   .bh-sub { color: #ffe9a8; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; margin-bottom: 14px; }
   @keyframes bhIn { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -2077,7 +2079,7 @@ function tcpSettled(res, bets, raised, econLines) {
 
   for (const el of [$('dealerHand'), $('msg'), $('res-ante'), $('res-pp'), $('res-scb')]) animLater(el, revealed);
   if (res.net > 0) sfx('win', revealed, res.net >= 3 * res.stake ? 2 : 1);
-  if (res.net >= 15 * res.stake && res.net >= 100) setTimeout(() => bigHit('Big win', res.net, 'Three Card Poker', null), revealed + 400);
+  if (res.net >= 15 * res.stake && res.net >= 100) setTimeout(() => bigHit('Big win', res.net, 'Three Card Poker', null, { bet: res.stake, ladder: 'table' }), revealed + 400);
   animHold(tcpChipSettle(bets, raised, res.ppRet, res.scbRet, res.anteRet, revealed));
   bankRelease();
   renderStats();
@@ -2443,7 +2445,7 @@ function bjSettle(r, prefix) {
   bjRenderStats();
   bjRenderLog();
   if (net > 0) sfx('win', animLeft(), net >= 2 * r.baseBet ? 2 : 1);
-  if (net >= 15 * r.wagered && net >= 100) setTimeout(() => bigHit('Big win', net, T().name, null), animLeft() + 400);
+  if (net >= 15 * r.wagered && net >= 100) setTimeout(() => bigHit('Big win', net, T().name, null, { bet: r.wagered, ladder: 'table' }), animLeft() + 400);
 }
 
 /* Display only: what each table last drew, so a render animates just the
@@ -3644,7 +3646,7 @@ function rlShow(w, res, econLines) {
     $('rlMsg').innerHTML = msg;
     rlTote(); rlDrawChips(); rlStats();
     if (res.net > 0) sfx('win', 0, res.net >= 5 * res.wagered ? 2 : 1);
-    if (res.net >= 15 * res.wagered && res.net >= 100) bigHit('Big win', res.net, `${res.label} ${res.color} · roulette`, null);
+    if (res.net >= 15 * res.wagered && res.net >= 100) bigHit('Big win', res.net, `${res.label} ${res.color} · roulette`, null, { bet: res.wagered, ladder: 'table' });
   };
   if (T) setTimeout(reveal, T + 80); else reveal();
   bankRelease();
@@ -3941,28 +3943,99 @@ function renderSnd() {
 function escHTML(x) { return String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 
 let bhTimers = [];
+/** Win tiers the count-up climbs through, as multiples of the bet. */
+const BH_LADDER = {
+  slots: [[25, 'Big win'], [50, 'Huge win'], [100, 'Mega win'], [250, 'Epic win']],
+  table: [[15, 'Big win'], [40, 'Huge win'], [100, 'Mega win']],
+};
+let bhState = null;   // { amount, done, finish() } while a popup is open
+
 /**
- * The full-screen celebration for a big hit, after the result is settled.
- * tier: a jackpot tier id (styles it), or null for a big win.
+ * The full-screen celebration for a big hit, after the result is settled
+ * (presentation only: it reads a finished number and changes nothing).
+ * tier: a jackpot tier id (styled, one title), or null for a big win.
+ * ramp: { bet, ladder: 'slots' | 'table' } makes the amount count up slowly
+ * from zero, the title stepping up (Big -> Huge -> Mega -> Epic) as the count
+ * passes each multiple of the bet, so the size is a surprise until it stops.
+ * Click once to skip to the end, again to collect.
  */
-function bigHit(title, amount, sub, tier) {
+function bigHit(title, amount, sub, tier, ramp) {
   for (const t of bhTimers) clearTimeout(t);
   bhTimers = [];
-  const box = $('bigHit');
+  const box = $('bigHit'), el = $('bhAmt');
   box.className = tier ? 'bh-' + tier : '';
-  $('bhTitle').textContent = title;
   $('bhSub').textContent = sub || '';
-  // Falling coins: decoration, so Math.random is fine (nothing here has stakes).
-  $('bhCoins').innerHTML = ANIM.off ? '' : Array.from({ length: tier ? 48 : 30 }, () =>
+  const coins = (n) => Array.from({ length: n }, () =>   // falling coins: decoration, Math.random is fine
     `<i class="coin" style="left:${(Math.random() * 100).toFixed(1)}%;animation-delay:${(Math.random() * 1.8).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.7).toFixed(2)}s"></i>`).join('');
+  $('bhCoins').innerHTML = ANIM.off ? '' : coins(tier ? 48 : 18);
   box.hidden = false;
-  const el = $('bhAmt'), steps = ANIM.off ? 1 : 30;
-  for (let k = 1; k <= steps; k++) bhTimers.push(setTimeout(() => { el.textContent = Math.round(amount * k / steps).toLocaleString(); }, ANIM.off ? 0 : k * 50));
-  if (ANIM.off) el.textContent = amount.toLocaleString();
-  sfx(tier ? 'jackpot' : 'bigWin');
-  bhTimers.push(setTimeout(closeBigHit, tier ? 9000 : 5500));
+
+  // Steps of the climb: [from, to, title at the end of the step].
+  const steps = [];
+  if (ramp && !tier) {
+    const rungs = BH_LADDER[ramp.ladder] || BH_LADDER.table;
+    let from = 0, name = rungs[0][1];
+    for (const [x, t] of rungs) {
+      const at = x * ramp.bet;
+      if (at >= amount) break;
+      if (at > from) { steps.push([from, at, name]); from = at; }
+      name = t;
+    }
+    steps.push([from, amount, name]);
+  } else steps.push([0, amount, title]);
+  const firstTitle = ramp && !tier ? steps[0][2] : title;
+  $('bhTitle').textContent = firstTitle;
+
+  const show = (v) => { el.textContent = Math.round(v).toLocaleString(); };
+  const finish = () => {
+    for (const t of bhTimers) clearTimeout(t);
+    bhTimers = [];
+    show(amount);
+    $('bhTitle').textContent = steps[steps.length - 1][2];
+    if (bhState) bhState.done = true;
+    sfx(tier ? 'jackpot' : 'bigWin');
+    bhTimers.push(setTimeout(closeBigHit, tier ? 7000 : 4000));
+  };
+  bhState = { amount, done: false, finish };
+  if (ANIM.off) { finish(); return; }
+
+  // Each step counts up with an ease-out; a tier-up pops the title and adds coins.
+  const STEP_MS = tier ? 2600 : 1900, TICK = 45;
+  let t = 0;
+  steps.forEach(([from, to, name], i) => {
+    const n = Math.max(1, Math.round(STEP_MS / TICK));
+    for (let k = 1; k <= n; k++) {
+      const p = 1 - Math.pow(1 - k / n, 2.2);
+      bhTimers.push(setTimeout(() => show(from + (to - from) * p), t + k * TICK));
+      if (k % 3 === 0) bhTimers.push(setTimeout(() => sfx('coin'), t + k * TICK));
+    }
+    t += n * TICK;
+    if (i < steps.length - 1) {
+      const next = steps[i + 1][2];
+      bhTimers.push(setTimeout(() => {
+        const tt = $('bhTitle');
+        tt.textContent = next;
+        tt.classList.remove('bh-up'); void tt.offsetWidth; tt.classList.add('bh-up');
+        const bc = $('bhCoins');
+        if (bc.insertAdjacentHTML) bc.insertAdjacentHTML('beforeend', coins(14));
+        sfx('feature');
+      }, t));
+      t += 450;   // a beat on each new title before it climbs again
+    }
+  });
+  bhTimers.push(setTimeout(finish, t + 60));
 }
-function closeBigHit() { $('bigHit').hidden = true; $('bhCoins').innerHTML = ''; }
+function closeBigHit() {
+  for (const t of bhTimers) clearTimeout(t);
+  bhTimers = [];
+  bhState = null;
+  $('bigHit').hidden = true; $('bhCoins').innerHTML = '';
+}
+/** A click while counting skips to the final amount; after that it collects. */
+function bigHitClick() {
+  if (bhState && !bhState.done) bhState.finish();
+  else closeBigHit();
+}
 
 /* ===========================================================================
    SLOTS
@@ -4207,7 +4280,7 @@ function slotRevealWins(m, res, econLines, fx) {
     const how = topJp.reveal ? 'its drop point was committed in advance' : `1 in ${JACKPOT.TIER_BY_ID[topJp.tier].oddsPerChip.toLocaleString()} per chip`;
     bigHit(`${topJp.name} jackpot`, topJp.amount, `${m.name} · ${how}`, topJp.tier);
     for (const id of jps.map(h => h.tier)) { const el = $('jpT-' + id); if (el.classList) el.classList.add('hit'); }
-  } else if (res.win >= 25 * bet) bigHit(res.win >= 100 * bet ? 'Mega win' : 'Big win', res.win, `${m.name} · ${Math.round(res.win / bet)}x your bet`, null);
+  } else if (res.win >= 25 * bet) bigHit('Big win', res.win, m.name, null, { bet, ladder: 'slots' });
   else if (res.award) sfx('feature');
   else if (res.win > 0) sfx('win', 0, res.win >= 5 * bet ? 2 : 1);
   if (banner) {
@@ -5777,7 +5850,7 @@ function pgSettled(res, bets, split, player, econLines) {
   if (hist.length > 2000) hist.splice(0, hist.length - 2000);
 
   if (res.net > 0) sfx('win', revealed, res.net >= 3 * res.stake ? 2 : 1);
-  if (res.net >= 15 * res.stake && res.net >= 100) setTimeout(() => bigHit('Big win', res.net, 'Pai Gow Poker', null), revealed + 400);
+  if (res.net >= 15 * res.stake && res.net >= 100) setTimeout(() => bigHit('Big win', res.net, 'Pai Gow Poker', null, { bet: res.stake, ladder: 'table' }), revealed + 400);
   bankRelease();
   pgRenderStats(); pgRenderLog();
   $('pgDeal').hidden = false; $('pgHouse').hidden = true; $('pgSet').hidden = true;
@@ -5970,7 +6043,7 @@ $('sndBtn').onclick = () => {
   renderSnd();
   sfx('chip');
 };
-$('bigHit').onclick = closeBigHit;
+$('bigHit').onclick = bigHitClick;
 renderSnd();
 if (typeof setInterval === 'function') {   // display timers (absent in some test sandboxes)
   setInterval(jpTick, 120);
