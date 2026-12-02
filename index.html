@@ -398,6 +398,16 @@
   .pg-rules p { font-size: 13px; color: var(--text-dim); margin: 0 0 10px; }
   .pg-rules table { font-size: 13px; }
   .pg-hw { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-dim); display: grid; gap: 4px; }
+  .starbar { margin: 0 0 10px; padding: 7px 12px; border-radius: 10px; font-size: 13px; color: var(--text-dim);
+    background: linear-gradient(90deg, rgba(232,197,71,.14), rgba(232,197,71,.03)); border: 1px solid rgba(232,197,71,.3); }
+  .starbar b { color: var(--text); } .starbar .sb-star { color: var(--chip); } .starbar a { color: var(--chip); margin-left: 4px; }
+  .st-game { margin: 0 0 10px; }
+  .st-head { margin: 0 0 4px; }
+  .st-row { display: grid; grid-template-columns: 110px 110px 150px 1fr auto; gap: 8px; align-items: center; font-size: 13px;
+    padding: 5px 8px; border-radius: 6px; background: rgba(255,255,255,.03); margin-bottom: 3px; }
+  .st-row.st-me { background: rgba(232,197,71,.1); }
+  .st-row .pot { font-family: var(--mono); color: var(--chip); } .st-row .mine { font-family: var(--mono); color: var(--chip); text-align: right; }
+  .st-row .top, .st-row .pl { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tn-claim { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(232,197,71,.5); background: rgba(232,197,71,.08); display: flex; flex-direction: column; gap: 8px; }
   .tn-claim .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .qhard { display: inline-block; font: 700 9px/1 var(--mono); letter-spacing: .08em; color: #1a1205; background: linear-gradient(#ffd977, #e0a92e); border-radius: 3px; padding: 3px 5px; margin-right: 6px; vertical-align: 1px; }
@@ -547,6 +557,8 @@
     .home-hero .big { font-size: 24px; }
     .fl-lobby { margin-top: 8px; }
     .fl-card2 { flex-wrap: wrap; }
+    .st-row { grid-template-columns: 1fr 1fr; }
+    .starbar { font-size: 12px; }
     .rank { flex: 1; min-width: 0; }
     .eventbar { margin: 0 0 8px; padding: 6px 10px; font-size: 12px; }
 
@@ -897,6 +909,7 @@
     </div>
   </header>
   <div class="eventbar" id="eventBar" hidden></div>
+  <div class="starbar" id="starBar" hidden></div>
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <div id="bigHit" hidden role="dialog" aria-live="assertive">
     <div id="bhCoins"></div>
@@ -1079,6 +1092,10 @@
 
   <!-- ===================== TOURNAMENT ===================== -->
   <section id="game-tourney" hidden>
+    <div class="panel" style="margin-bottom:14px">
+      <div class="lb-head"><h3 style="margin:0">&#9733; Star tournaments</h3><div class="sub">automatic, every round online</div></div>
+      <div id="starPanel"></div>
+    </div>
     <div class="panel">
       <div class="lb-head"><h3 style="margin:0">Weekly Tournament</h3><div class="sub" id="tnEnds"></div></div>
       <div id="tnEntry"></div>
@@ -2777,6 +2794,8 @@ function showGame(g) {
   $('game-home').hidden = S.game !== 'home';
   if (S.game === 'rewards') econRenderRewards();
   if (S.game === 'home') renderHome();
+  starBar();
+  if (STAR_GAME_OF(S.game) && online()) starsLoad(false);
   if (typeof SFX === 'object' && SFX.ambient) {   // the floor's background sound follows you between areas
     SFX.ambient(S.game === 'slots' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'roulette' ? 'pit' : 'floor');
   }
@@ -2844,6 +2863,13 @@ function econAnnounce(ev) {
       lines.push(econLevelUpNote(e));
     } else if (e.type === 'questsPaid') {
       notify('quest', 'Unclaimed quests paid', `Yesterday's finished quests: +${e.chips.toLocaleString()} chips, +${e.xp} XP.`);
+    } else if (e.type === 'stars') {
+      lines.push(`<span class="win">${starIcons(e.n)} +${e.n} star${e.n > 1 ? 's' : ''} &middot; ${starGameName(e.game)} ${starLevelName(e.level)} (you have ${e.total})</span>`);
+      setTimeout(() => starsLoad(true), 50);
+    } else if (e.type === 'starsPaid') {
+      notify('stars', `Star tournament: ${starGameName(e.game)}, ${starLevelName(e.level)}`,
+        e.prize ? `${e.stars} stars, ${tnOrdinal(e.place)} of ${e.players}: +${e.prize.toLocaleString()} chips from a ${e.pool.toLocaleString()} pot.` : `${e.stars} stars: no prize this time (pot ${e.pool.toLocaleString()}).`,
+        { type: 'go', tab: 'tourney' });
     } else if (e.type === 'interest') {
       notify('vault', 'Vault interest paid', `+${e.chips.toLocaleString()} chips into your vault.`, { type: 'go', tab: 'rewards' });
     }
@@ -2975,14 +3001,14 @@ const FL_LAYOUT = {
     zones: [{ x: 20, y: 20, w: 470, h: 260, label: 'Blackjack pit' }, { x: 20, y: 300, w: 470, h: 190, label: 'Main floor' },
             { x: 20, y: 510, w: 470, h: 190, label: 'High limit salon', salon: true }, { x: 510, y: 20, w: 470, h: 470, label: 'Slot floor' }],
     rooms: [{ key: 'go:rewards', x: 510, y: 510, w: 225, h: 190, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
-            { key: 'go:tourney', x: 755, y: 510, w: 225, h: 190, label: 'Tournament room', sub: 'Weekly, same chips for all' }],
+            { key: 'go:tourney', x: 755, y: 510, w: 225, h: 190, label: 'Tournament room', sub: 'Star events + the weekly' }],
     at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [140, 580], 'rl:european': [370, 590] },
     banks: { x: 545, y: 75, w: 400, dy: 110, cabs: 7 } },
   tall: { w: 600, h: 1140,
     zones: [{ x: 15, y: 15, w: 570, h: 250, label: 'Blackjack pit' }, { x: 15, y: 280, w: 570, h: 180, label: 'Main floor' },
             { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true }, { x: 15, y: 680, w: 570, h: 310, label: 'Slot floor' }],
     rooms: [{ key: 'go:rewards', x: 15, y: 1005, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
-            { key: 'go:tourney', x: 308, y: 1005, w: 277, h: 120, label: 'Tournament room', sub: 'Same chips for all' }],
+            { key: 'go:tourney', x: 308, y: 1005, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
     at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [160, 550], 'rl:european': [440, 560] },
     banks: { x: 45, y: 730, w: 510, dy: 64, cabs: 8 } },
 };
@@ -3843,7 +3869,90 @@ function tnBootCheck() {
   });
 }
 
-function tnShow() { tnRender(); tnLoadBoard(false); }
+/* ===========================================================================
+   STAR TOURNAMENTS (online): rules in economy.js (ECON.STARS), run by the
+   server. Every online round counts for the event of its game and wager
+   level; stars scale with the win; when an event ends the server pays each
+   player their share of its pot on their next request. This section only
+   shows the events (op 'stars') and announces what the server did.
+   =========================================================================== */
+
+const STB = { data: null, at: 0, loading: false, timer: 0 };
+const STAR_GAME_OF = (g) => (BJ_TABLES[g] ? FLOOR[g].game : { slots: 'slots', roulette: 'roulette', tcp: 'tcp', pg: 'pg' }[g] || null);
+const starLevelName = (id) => (ECON.STARS.levels.find(l => l.id === id) || {}).name || '';
+const starGameName = (g) => (ECON.STARS.games[g] || {}).name || g;
+const starIcons = (n) => '&#9733;'.repeat(Math.max(0, Math.min(3, n)));
+
+async function starsLoad(force) {
+  if (STB.loading || !online()) return;
+  if (!force && STB.data && Date.now() - STB.at < 20000) return;
+  STB.loading = true;
+  try {
+    const d = await onCall({ op: 'stars' });
+    if (d && d.ok) { STB.data = d.stars; STB.at = Date.now(); }
+  } catch (e) { /* keep what we had */ }
+  STB.loading = false;
+  if (S.game === 'tourney') starsRender();
+  starBar();
+}
+
+/** The slim bar on a game screen: this game's event you're in now (or how to enter). */
+function starBar() {
+  const el = $('starBar');
+  if (!el) return;
+  const g = STAR_GAME_OF(S.game);
+  if (!g || !online() || tnOn()) { el.hidden = true; return; }
+  el.hidden = false;
+  const now = Date.now(), st = (E().stars || {});
+  const mine = Object.entries(st).filter(([, x]) => x.game === g && x.end > now).sort((a, b) => b[1].level - a[1].level);
+  if (!mine.length) {
+    const ev = ECON.starEvent(g, 1, new Date(now));
+    el.innerHTML = `<span class="sb-star">&#9733;</span> <b>${starGameName(g)} star event</b> &middot; ends in ${fmtWait(ev.end - now)} &middot; ` +
+      `play a round to enter. Stars: ${ECON.STARS.games[g].tiers.map((t, i) => `${starIcons(i + 1)} ${t}x`).join(', ')} <a href="#" data-go="tourney">Standings</a>`;
+    return;
+  }
+  const [id, x] = mine[0], live = STB.data && STB.data.events.find(e => e.id === id);
+  el.innerHTML = `<span class="sb-star">&#9733;</span> <b>${starGameName(g)} &middot; ${starLevelName(x.level)}</b> &middot; ends in ${fmtWait(x.end - now)} &middot; ` +
+    `you: <b>${x.stars} &#9733;</b>` + (live ? ` &middot; pot ${live.pool.toLocaleString()} &middot; ${live.players} playing` +
+    (live.mine && live.mine.projected ? ` &middot; your share now ${live.mine.projected.toLocaleString()}` : '') : '') +
+    ` <a href="#" data-go="tourney">Standings</a>`;
+}
+
+/** The Star tournaments panel on the Tournament tab. */
+function starsRender() {
+  const el = $('starPanel');
+  if (!el) return;
+  const C = ECON.STARS;
+  const intro = `<p class="sub" style="margin:0 0 10px">Every online round you play counts, automatically, for the star event of its game and stake ` +
+    `(${C.levels.map(l => `${l.name} ${l.min.toLocaleString()}+`).join(', ')} per round). Slots and roulette events last ${C.games.slots.minutes} minutes, ` +
+    `the card tables ${C.games.bj.minutes}. A round earns 1-3 stars by its payout against its wager; when the event ends, a pot of ` +
+    `${(C.rate / 100).toFixed(0)}% of everything wagered in it (added by the house, never taken from a bet) is split by stars and paid automatically. ` +
+    `Same rules for everyone; the games' odds don't change.</p>`;
+  if (!cloudOn() || !auth || !online()) { el.innerHTML = intro + '<p class="sub">Star tournaments are online only: sign in and switch to <b>Online</b>.</p>'; return; }
+  const D = STB.data;
+  if (!D) { el.innerHTML = intro + `<p class="sub">${STB.loading ? 'Loading&hellip;' : 'Star tournaments aren\'t switched on yet (their database migration hasn\'t been applied).'}</p>`; return; }
+  const now = Date.now();
+  const rows = C.GAME_IDS.map(g => {
+    const evs = D.events.filter(e => e.game === g && e.end > now).sort((a, b) => a.level - b.level);
+    if (!evs.length) return '';
+    const g0 = C.games[g];
+    return `<div class="st-game"><div class="st-head"><b>${g0.name}</b> <span class="sub">ends in ${fmtWait(evs[0].end - now)} &middot; ` +
+      `${g0.tiers.map((t, i) => `${starIcons(i + 1)} ${t}x`).join(' &middot; ')}</span></div>` +
+      evs.map(e => `<div class="st-row${e.mine ? ' st-me' : ''}"><span class="lv">${starLevelName(e.level)}</span>` +
+        `<span class="pot">pot ${e.pool.toLocaleString()}</span><span class="pl">${e.players} playing &middot; ${e.totalStars} &#9733;</span>` +
+        `<span class="top">${e.top.slice(0, 3).map(p => `${escHTML(p.name)}${p.mine ? ' (you)' : ''} ${p.stars}&#9733;`).join(', ') || '&ndash;'}</span>` +
+        `<span class="mine">${e.mine ? `you ${e.mine.stars}&#9733; &rarr; ${e.mine.projected.toLocaleString()}` : ''}</span></div>`).join('') + '</div>';
+  }).join('');
+  const waiting = D.events.filter(e => e.end <= now && e.mine);
+  const recent = (D.recent || []).map(r => `<div class="st-row"><span class="lv">${starGameName(r.game)} &middot; ${starLevelName(r.level)}</span>` +
+    `<span class="pl">${r.stars}&#9733;${r.place ? `, ${tnOrdinal(r.place)} of ${r.players}` : ''}</span><span class="mine">${r.prize ? '+' + r.prize.toLocaleString() : 'no prize'}</span></div>`).join('');
+  el.innerHTML = intro + rows +
+    (waiting.length ? `<p class="sub">${waiting.length} finished event${waiting.length > 1 ? 's' : ''} of yours will be paid on your next round or click.</p>` : '') +
+    (recent ? `<h4 style="margin:12px 0 4px">Your recent star events</h4>${recent}` : '') +
+    `<p class="sub" style="margin:8px 0 0"><a href="#" onclick="starsLoad(true);return false">Refresh</a></p>`;
+}
+
+function tnShow() { tnRender(); tnLoadBoard(false); starsRender(); starsLoad(false); }
 
 /** 'Nov 16' for a tournament week key. */
 const tnWeekName = (w) => new Date(Date.UTC(+w.slice(0, 4), +w.slice(4, 6) - 1, +w.slice(6, 8))).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -5067,7 +5176,7 @@ function claimAllClick() {
    re-checks everything itself.
    =========================================================================== */
 
-const NOTE_ICON = { quest: '&#127942;', level: '&#11088;', wheel: '&#127905;', rescue: '&#9875;', vault: '&#127974;', event: '&#127881;', chips: '&#129689;', info: '&#8505;' };
+const NOTE_ICON = { stars: '&#11088;', quest: '&#127942;', level: '&#11088;', wheel: '&#127905;', rescue: '&#9875;', vault: '&#127974;', event: '&#127881;', chips: '&#129689;', info: '&#8505;' };
 let noteSeq = 0;
 
 function notify(kind, title, body, action) {

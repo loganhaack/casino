@@ -105,13 +105,14 @@ ok('every slice prize is a whole number at every tier (x lucky)',
     const w = ECON.wall(ECON.atWall(y, mo, d, h));
     check(`atWall/wall round trip ${y}-${mo + 1}-${d} ${h}:00`, [w.y, w.mo, w.d, w.h, w.mi], [y, mo, d, h, 0]);
   }
+  check('star events: 15:05 ET on 9 Dec is the 15:00 slots event and the 15:00 hour at the tables', [ECON.starEvent('slots', 10, new Date('2026-12-09T20:05:00Z')).id, ECON.starEvent('bj', 500, new Date('2026-12-09T20:45:00Z')).id], ['st_slots_1_202612091500', 'st_bj_2_202612091500']);
   check('nextDayStart is the next midnight ET', ECON.nextDayStart(new Date('2026-11-18T12:00:00Z')).toISOString(), '2026-11-19T05:00:00.000Z');
   // Same answers from a device in any timezone: run the calendar in child
   // processes with different TZ settings and compare fingerprints.
   const probe = `const E=require(${JSON.stringify(path.join(__dirname, 'economy.js'))});const o=[];` +
     `for(let i=0;i<24*21;i++){const t=new Date(Date.UTC(2026,9,26)+i*3600e3+60e3);` +
     `o.push(E.dayKey(t),E.activeEvents(t).map(e=>e.id).join('+'),E.weekIndex(t),E.shopCycle(t).deal,E.nextDayStart(t).getTime(),` +
-    `E.upcomingEvents(t,2).map(u=>u.start.getTime()).join('/'))}console.log(require('crypto').createHash('sha1').update(o.join('|')).digest('hex'))`;
+    `E.upcomingEvents(t,2).map(u=>u.start.getTime()).join('/'),E.starEventsAt(t).map(e=>e.id+'@'+e.end).join(','))}console.log(require('crypto').createHash('sha1').update(o.join('|')).digest('hex'))`;
   const { execFileSync } = require('child_process');
   const fp = tz => execFileSync(process.execPath, ['-e', probe], { env: Object.assign({}, process.env, { TZ: tz }) }).toString().trim();
   const prints = ['UTC', 'Asia/Tokyo', 'America/Los_Angeles', 'Europe/London', 'America/New_York'].map(fp);

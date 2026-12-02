@@ -57,7 +57,7 @@ const seededInt = (seed) => { const r = mulberry32(seed); return (n) => Math.flo
 const SIGN = {
   opening: ['chips', 1], bet: ['chips', -1], payout: ['chips', 1],
   bonusWheel: ['chips', 1], rescueWheel: ['chips', 1], quests: ['chips', 1], promo: ['chips', 1],
-  shop: ['chips', -1], interest: ['vault', 1], vault: [null, 0], tournament: ['chips', 1],
+  shop: ['chips', -1], interest: ['vault', 1], vault: [null, 0], tournament: ['chips', 1], stars: ['chips', 1],
 };
 const clone = (x) => JSON.parse(JSON.stringify(x));   // what jsonb does to it
 /**
@@ -146,6 +146,18 @@ function memStore(opts) {
       const p = profiles.get(u);
       if (t !== tableId || !p || !v.entered) continue;
       out.push({ user_id: u, display_name: p.display_name, avatar: p.avatar, chips: v.chips, rounds: v.rounds, paid: v.paid || null });
+    }
+    return out;
+  };
+  // star_standings(): every player's entry (from wallet econ.stars) in the given events, players with a profile only.
+  s.stars = async (events) => {
+    const out = [];
+    for (const [u, w] of wallets) {
+      const p = profiles.get(u), st = (w.econ && w.econ.stars) || {};
+      if (!p) continue;
+      for (const id of events) if (st[id] && /^st_[a-z]+_\d_\d{12}$/.test(id)) {
+        out.push({ event: id, user_id: u, display_name: p.display_name, avatar: p.avatar, stars: st[id].stars, wagered: st[id].wagered, rounds: st[id].rounds });
+      }
     }
     return out;
   };
@@ -1269,6 +1281,74 @@ async function main() {
       ok(a.every((x, i) => x === b[i]), 'Lv1 and Diamond got different tournament rounds');
       report('tournament: Lv1 vs Diamond identical (same limit, same deal)', f);
     }
+  }
+
+  section('star tournaments');
+  {
+    const f = fail, st = memStore();
+    const ECON = require('./economy.js'), at = (d) => ({ now: () => d });
+    const T0 = new Date('2026-12-09T20:05:00Z');              // 15:05 Eastern: inside the 15:00-15:30 slots/roulette event
+    const ev = ECON.starEvent('roulette', 10, T0);
+    ok(ev && ev.id === 'st_roulette_1_202612091500' && ev.end - ev.start === 30 * 60000, 'event id and length on the casino clock');
+    ok(ECON.starEvent('roulette', 100, T0).level === 2 && ECON.starEvent('roulette', 1000, T0).level === 3 && ECON.starEvent('pg', 20, T0).id === 'st_pg_1_202612091500', 'levels by wager; hourly tables');
+    ok(ECON.starsFor('slots', 10, 49) === 0 && ECON.starsFor('slots', 10, 50) === 1 && ECON.starsFor('slots', 10, 200) === 2 && ECON.starsFor('slots', 10, 1000) === 3, 'stars scale with the win');
+    for (const [u, n] of [['a', 'Ann'], ['b', 'Bo'], ['c', 'Cy']]) { st.profiles.set(u, { display_name: n, avatar: 'fox' }); await PLAY.handle(st, u, { op: 'state' }, at(T0)); }
+    const ri = seededInt(555), wagered = { a: 0, b: 0 };
+    for (const u of ['a', 'b']) {
+      let seq = 0;
+      for (let i = 0; i < 250; i++) {
+        const w = st.wallets.get(u);
+        if (w.chips < 200) await st.commit(u, w.version, { chips: w.chips + 1000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 1000, kind: 'quests' }] });
+        const r = await PLAY.handle(st, u, { op: 'deal', table: 'rl_american', seq, bets: { 'straight:17': 10 } }, { now: () => T0, randInt: ri });
+        if (!r.ok) { ok(false, 'spin refused: ' + r.message); break; }
+        seq = r.view.seq; wagered[u] += 10;
+      }
+    }
+    const ea = st.wallets.get('a').econ.stars[ev.id], eb = st.wallets.get('b').econ.stars[ev.id];
+    ok(ea && eb && ea.wagered === wagered.a && eb.wagered === wagered.b && ea.rounds === 250 && !ea.paid, 'every round counted for the event');
+    ok(!st.wallets.get('c').econ.stars[ev.id], 'a player who didn\'t play there has no entry');
+    // Live view: names only, no ids; my projected share.
+    const view = await PLAY.handle(st, 'a', { op: 'stars' }, at(T0));
+    const live = view.stars.events.find(e => e.id === ev.id);
+    ok(live && live.players === 2 && live.pool === Math.floor((wagered.a + wagered.b) / 100) && live.mine.stars === ea.stars, 'live view: players, pot, my stars');
+    ok(!/"user_id"|"[abc]"/.test(JSON.stringify(view.stars)), 'no user ids in the star standings');
+    ok(view.stars.events.length >= ECON.STARS.GAME_IDS.length * ECON.STARS.levels.length, 'every game and level has a live event');
+    // Not paid before the event ends (plus grace); paid once after.
+    const mid = new Date(ev.end + 30000);
+    await PLAY.handle(st, 'a', { op: 'state' }, at(mid));
+    ok(!st.wallets.get('a').econ.stars[ev.id].paid, 'not paid inside the grace period');
+    const after = new Date(ev.end + ECON.STARS.graceMs + 1000);
+    const pool = Math.floor((wagered.a + wagered.b) / 100), total = ea.stars + eb.stars;
+    const before = { a: st.wallets.get('a').chips, b: st.wallets.get('b').chips };
+    const ra = await PLAY.handle(st, 'a', { op: 'state' }, at(after));
+    const rb = await PLAY.handle(st, 'b', { op: 'state' }, at(after));
+    const wantA = total ? Math.floor(pool * ea.stars / total) : 0, wantB = total ? Math.floor(pool * eb.stars / total) : 0;
+    ok(st.wallets.get('a').chips - before.a === wantA && st.wallets.get('b').chips - before.b === wantB, `prizes are the pot split by stars (${wantA} + ${wantB} of ${pool}, stars ${ea.stars}/${eb.stars})`);
+    ok(wantA + wantB <= pool, 'prizes never exceed the pot');
+    ok(st.wallets.get('a').econ.stars[ev.id].paid && (ra.events || []).some(e => e.type === 'starsPaid'), 'paid, and announced');
+    const rowsA = st.ledger.filter(r => r.user === 'a' && r.kind === 'stars');
+    ok(rowsA.length === (wantA ? 1 : 0) && rowsA.reduce((n, r) => n + r.amount, 0) === wantA, 'a stars ledger row');
+    await PLAY.handle(st, 'a', { op: 'state' }, at(new Date(after.getTime() + 3600e3)));
+    ok(st.ledger.filter(r => r.user === 'a' && r.kind === 'stars').length === rowsA.length, 'paid once');
+    for (const u of ['a', 'b']) ok(st.wallets.get(u).chips === st.ledgerSum(u), u + ': chips == ledger');
+    // Without the migration, entries wait (unpaid) and are paid once it exists.
+    const st2 = memStore(), keep = st2.stars;
+    st2.stars = undefined;
+    st2.profiles.set('z', { display_name: 'Zed', avatar: 'owl' });
+    await PLAY.handle(st2, 'z', { op: 'state' }, at(T0));
+    await PLAY.handle(st2, 'z', { op: 'deal', table: 'rl_american', seq: 0, bets: { 'straight:17': 10 } }, { now: () => T0, randInt: seededInt(1) });
+    await PLAY.handle(st2, 'z', { op: 'state' }, at(after));
+    ok(!st2.wallets.get('z').econ.stars[ev.id].paid, 'no star_standings yet: entry kept, not paid');
+    st2.stars = keep;
+    await PLAY.handle(st2, 'z', { op: 'state' }, at(after));
+    ok(!!st2.wallets.get('z').econ.stars[ev.id].paid && st2.wallets.get('z').chips === st2.ledgerSum('z'), 'paid once the migration exists');
+    // Tournament rounds don't count (tournament chips aren't chips).
+    const st3 = memStore();
+    await PLAY.handle(st3, 'u', { op: 'state' }, at(T0));
+    const wk = ECON.tourneyWeek(T0);
+    await PLAY.handle(st3, 'u', { op: 'deal', table: 'rl_american', seq: 0, bets: { 'straight:17': 10 }, tourney: wk }, { now: () => T0, randInt: seededInt(2) });
+    ok(Object.keys(st3.wallets.get('u').econ.stars || {}).length === 0, 'tournament rounds earn no stars');
+    report('events on the casino clock, stars by win size, live view without ids, pot split by stars after the event, paid once, migration-safe', f);
   }
 
   section('daily challenge quest');

@@ -69,7 +69,7 @@
   const SIDE_KEYS = Object.keys(BJ.SIDE_BETS);
   const ACTIONS = ['insure', 'decline', 'hit', 'stand', 'double', 'split'];
   const TCP_ACTIONS = ['play', 'fold'];
-  const OPS = ['state', 'pool', 'leaderboard', 'tourney', 'deal', 'act', 'claim', 'claimAll', 'spin', 'rescue', 'vault', 'buy', 'equip', 'tnClaim'];
+  const OPS = ['state', 'pool', 'leaderboard', 'tourney', 'deal', 'act', 'claim', 'claimAll', 'spin', 'rescue', 'vault', 'buy', 'equip', 'tnClaim', 'stars'];
   const TN = ECON.TOURNEY;
   const MAX_RETRIES = 8;   // the jackpot pool is shared, so conflicts are likelier than with one wallet
   const RECENT_HITS = 12;
@@ -108,6 +108,48 @@
   function after(turn, facts) {
     if (turn.tn) { if (facts.wagered > 0) turn.tn.rounds++; return; }
     turn.ev.push(...ECON.afterRound(turn.acct, facts, turn.now));
+    // Star tournaments: the round counts for its event (game, wager level, time).
+    // Its payout is this turn's payout rows for the round (a jackpot is its own ref).
+    const returned = turn.acct.rows.filter(r => r.kind === 'payout' && r.ref === turn.ref).reduce((n, r) => n + r.amount, 0);
+    ECON.recordStars(turn.acct, facts, returned, turn.now, turn.ev);
+  }
+
+  /* ---------------------------------------------------------- star tournaments -- */
+
+  /** Pay every finished star event this player was in (once each). Needs the stars migration. */
+  async function settleStars(turn, store, userId) {
+    const st = turn.acct.econ.stars || {}, now = turn.now.getTime();
+    const due = Object.keys(st).filter(id => !st[id].paid && now >= st[id].end + ECON.STARS.graceMs);
+    if (!due.length || !store.stars) return;
+    const rows = await store.stars(due);
+    if (!rows) return;   // the migration isn't applied yet: pay later
+    for (const id of due) {
+      const mine = rows.filter(r => r.event === id).map(r => ({ stars: +r.stars, wagered: +r.wagered, mine: r.user_id === userId }));
+      ECON.payStars(turn.acct, id, mine, turn.ev);
+    }
+  }
+
+  /** The events running now (every game and level) plus any of yours not yet paid, with standings; your recent results. */
+  async function starsOut(store, userId, acct, now) {
+    const st = acct.econ.stars || {};
+    const live = ECON.starEventsAt(now);
+    const ids = new Set(live.map(e => e.id));
+    for (const id of Object.keys(st)) if (!st[id].paid) ids.add(id);
+    const rows = store.stars ? await store.stars([...ids]) : null;
+    if (!rows) return { stars: null };
+    const byId = {};
+    for (const r of rows) (byId[r.event] = byId[r.event] || []).push(r);
+    const events = [...ids].map(id => {
+      const e = live.find(x => x.id === id) || Object.assign({ id }, st[id]);
+      const list = (byId[id] || []).map(r => ({ name: r.display_name, avatar: r.avatar, stars: +r.stars, wagered: +r.wagered, mine: r.user_id === userId }));
+      const pr = ECON.starPrize(list);
+      list.sort((a, b) => b.stars - a.stars || b.wagered - a.wagered);
+      return { id, game: e.game, level: e.level, end: e.end, pool: pr.pool, totalStars: pr.total, players: list.length,
+               top: list.slice(0, 10).map(({ wagered, ...p }) => p), mine: st[id] ? { stars: st[id].stars, rounds: st[id].rounds, projected: pr.prize, place: pr.place } : null };
+    });
+    const recent = Object.keys(st).filter(id => st[id].paid).sort((a, b) => st[b].end - st[a].end).slice(0, 8)
+      .map(id => Object.assign({ id, game: st[id].game, level: st[id].level, end: st[id].end, stars: st[id].stars }, st[id].paid));
+    return { stars: { events, recent, now: now.getTime() } };
   }
 
   function fmtWait(ms) {
@@ -645,6 +687,11 @@
     if (req.op === 'pool') return Object.assign({ ok: true }, await poolOut(store, null, userId));
     if (req.op === 'leaderboard') return Object.assign({ ok: true }, await boardOut(store, userId, clock()));
     if (req.op === 'tourney') return Object.assign({ ok: true }, await tourneyOut(store, userId, clock()));
+    if (req.op === 'stars') {   // read-only: live star events and your results
+      const w0 = await store.wallet(userId);
+      const econ0 = ECON.normalizeEcon(clone((w0 && w0.econ) || {}), TABLE_RULES.startingChips);
+      return Object.assign({ ok: true }, await starsOut(store, userId, { econ: econ0 }, clock()));
+    }
     const tourney = game && req.tourney !== undefined;
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
@@ -661,6 +708,7 @@
       // paid, today's set is dealt, vault interest is credited.
       ECON.ensureQuests(acct, now, turn.ev);
       ECON.accrueVault(acct, now, turn.ev);
+      await settleStars(turn, store, userId);   // finished star events: paid once, on the next request
 
       const t = game ? req.table : null;
       try {

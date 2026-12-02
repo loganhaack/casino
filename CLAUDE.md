@@ -431,6 +431,29 @@ American, 25 European).
   `blankEcon().equipped`; `normalizeEcon` (and the page's load) backfill
   them and their free default into old accounts.
 
+## Star tournaments (online only)
+
+Rules in `economy.js` (`ECON.STARS`, `starEvent`, `starsFor`, `recordStars`,
+`starPrize`, `payStars`); the server runs them (`logic.js`: `after()` records,
+`settleStars()` pays, op `stars` shows); migration
+`20261202000001_stars.sql` (the `stars` ledger kind, `star_standings(text[])`).
+Owner's request (2026-12-02), modeled loosely on a mobile app's; original rules.
+
+- Back-to-back events on the casino clock, one per game family and stake
+  level (by the round's wager: 1+, 100+, 1,000+). Slots/roulette 30 min, card
+  tables 60. Entry is automatic: every online round counts at settlement.
+- Stars scale with the win (owner's choice): 0-3 by payout / wager against
+  per-game `tiers`. Pot = `rate` (1%) of the event's wagers, added by the
+  house; each player gets floor(pot x stars / all stars), paid as a `stars`
+  ledger grant on their first request after `end + graceMs`. A promo on top
+  of results (hard rule 2 allows it): games and odds untouched.
+- Entries live in the wallet's `econ.stars` (saved with the wallet in the
+  same commit; the SQL function reads them across wallets; names only, never
+  ids). Tournament rounds and free spins (wager 0) don't count. Without the
+  migration, entries wait unpaid and are paid once it's applied.
+- Page: `starsRender()` (Tournament tab), `starBar()` (game screens), event
+  types `stars` / `starsPaid` in `econAnnounce`. Display only.
+
 ## Weekly tournaments (online only)
 
 Rules in `economy.js` (`ECON.TOURNEY`, `tourneyWeek/Bounds/Standings/Prize`);
@@ -477,8 +500,7 @@ per game with their own limits and rules (done: see "The floor" under Blackjack 
 sound (done: the Home tab, see Sound and celebrations); shared online tables (next). Full notes in the README roadmap. Dealer tipping
 was considered and dropped by the owner.
 
-Owner's queue (2026-12-02): Pai Gow (done), star tournaments (stars scale with
-the win), more slot machines, video poker, baccarat, craps, a vector-art
+Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), more slot machines, video poker, baccarat, craps, a vector-art
 visual overhaul, then shared tables.
 Friend lists: still undecided.
 

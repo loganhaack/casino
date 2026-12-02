@@ -582,6 +582,105 @@
     return place <= TOURNEY.placesPaid ? TOURNEY.placePrize : TOURNEY.finisherPrize;
   }
 
+  /* ------------------------------------------------- star tournaments --
+   * Short events, back to back on the casino clock, one per game and stake
+   * level (the owner's request, 2026-12-02). You're in one automatically:
+   * every online round you play counts for the event of its game and its
+   * wager's level at the moment it settles. A round earns 0-3 stars by how
+   * big its payout is against its wager (the owner chose "stars scale with
+   * the win"). When the event ends, a prize pot of STARS.rate of everything
+   * wagered in it (added by the house, never taken from a bet) is split by
+   * stars. So: same rules and odds for everyone (hard rule 2); the games
+   * are untouched; the prize is a promo paid on top, like event promos.
+   * The server runs all of it (logic.js STARS): prizes are real chips. */
+  const STARS = {
+    rate: 100,          // the pot: 1.00% of an event's wagers (in 1/10,000ths)
+    graceMs: 60000,     // paid once the event has been over this long (lets in-flight rounds land)
+    keep: 40,           // paid events kept in econ.stars (oldest dropped first)
+    levels: [           // by the round's total wager
+      { id: 1, name: 'Low stakes', min: 1 },
+      { id: 2, name: 'Mid stakes', min: 100 },
+      { id: 3, name: 'High stakes', min: 1000 },
+    ],
+    // minutes: event length. tiers: payout / wager needed for 1, 2, 3 stars.
+    games: {
+      slots:    { name: 'Slots',            minutes: 30, tiers: [5, 20, 100] },
+      roulette: { name: 'Roulette',         minutes: 30, tiers: [3, 9, 36] },
+      bj:       { name: 'Blackjack',        minutes: 60, tiers: [2, 2.5, 6] },
+      fb:       { name: 'Free Bet',         minutes: 60, tiers: [2, 2.5, 6] },
+      tcp:      { name: 'Three Card Poker', minutes: 60, tiers: [2, 4, 15] },
+      pg:       { name: 'Pai Gow',          minutes: 60, tiers: [1.9, 4, 20] },
+    },
+  };
+  STARS.GAME_IDS = Object.keys(STARS.games);
+  const starLevel = (wagered) => STARS.levels.reduce((l, x) => (wagered >= x.min ? x : l), STARS.levels[0]);
+
+  /** The star event a round of `game` wagering `wagered`, settled at `date`, counts for (null: none). */
+  function starEvent(game, wagered, date) {
+    const g = STARS.games[game];
+    if (!g || !(wagered > 0)) return null;
+    const lv = starLevel(wagered), w = wall(date);
+    const m0 = Math.floor((w.h * 60 + w.mi) / g.minutes) * g.minutes;
+    const start = atWall(w.y, w.mo, w.d, Math.floor(m0 / 60), m0 % 60);
+    const p = (n) => String(n).padStart(2, '0');
+    return { id: `st_${game}_${lv.id}_${w.y}${p(w.mo + 1)}${p(w.d)}${p(Math.floor(m0 / 60))}${p(m0 % 60)}`,
+             game, level: lv.id, start: start.getTime(), end: start.getTime() + g.minutes * 60000 };
+  }
+  /** Every event running at `date`: one per game and level. */
+  function starEventsAt(date) {
+    const out = [];
+    for (const g of STARS.GAME_IDS) for (const lv of STARS.levels) out.push(starEvent(g, lv.min, date));
+    return out;
+  }
+  /** Stars a round earns: 0-3, by its payout against its wager. */
+  function starsFor(game, wagered, returned) {
+    const g = STARS.games[game];
+    if (!g || !(wagered > 0)) return 0;
+    let n = 0;
+    for (const t of g.tiers) if (returned >= t * wagered) n++;
+    return n;
+  }
+  /** A settled round counts for its event (server-side, online). Returns the stars it earned. */
+  function recordStars(a, facts, returned, date, ev) {
+    const e = starEvent(facts.game, facts.wagered, date);
+    if (!e) return 0;
+    const st = a.econ.stars || (a.econ.stars = {});
+    const x = st[e.id] || (st[e.id] = { game: e.game, level: e.level, end: e.end, stars: 0, wagered: 0, rounds: 0, paid: null });
+    const n = starsFor(facts.game, facts.wagered, returned);
+    x.stars += n; x.wagered += facts.wagered; x.rounds++;
+    if (n && ev) ev.push({ type: 'stars', n, id: e.id, game: e.game, level: e.level, total: x.stars, end: e.end });
+    const ids = Object.keys(st);
+    if (ids.length > STARS.keep) {
+      ids.filter(i => st[i].paid).sort((p, q) => st[p].end - st[q].end)
+        .slice(0, ids.length - STARS.keep).forEach(i => { delete st[i]; });
+    }
+    return n;
+  }
+  /**
+   * One event's pot and a player's share. rows: every player's entry
+   * { stars, wagered, mine }. The pot is STARS.rate of all their wagers; each
+   * player gets floor(pot x their stars / all stars), so prizes never add up
+   * to more than the pot.
+   */
+  function starPrize(rows) {
+    const wagered = rows.reduce((n, r) => n + r.wagered, 0), total = rows.reduce((n, r) => n + r.stars, 0);
+    const pool = Math.floor(wagered * STARS.rate / 10000);
+    const me = rows.find(r => r.mine);
+    const prize = me && total > 0 ? Math.floor(pool * me.stars / total) : 0;
+    const place = me ? 1 + rows.filter(r => r.stars > me.stars).length : null;
+    return { pool, total, prize, place, players: rows.length };
+  }
+  /** Pay one finished event (rows from the standings). Pushes a 'starsPaid' event. */
+  function payStars(a, id, rows, ev) {
+    const x = a.econ.stars && a.econ.stars[id];
+    if (!x || x.paid) return 0;
+    const r = starPrize(rows);
+    grant(a, 'stars', r.prize);
+    x.paid = { prize: r.prize, pool: r.pool, total: r.total, place: r.place, players: r.players };
+    if (ev) ev.push({ type: 'starsPaid', id, game: x.game, level: x.level, stars: x.stars, prize: r.prize, pool: r.pool, place: r.place, players: r.players });
+    return r.prize;
+  }
+
   const salePrice = (price, off) => Math.max(50, Math.round(price * (1 - off) / 50) * 50);
 
   /** Everything on sale at `date`: same answer on every device at the same moment. */
@@ -649,10 +748,11 @@
       quests: { day: '', tier: -1, list: [] },
       owned: ['felt-green', 'back-blue', 'title-none', 'frame-none'],
       equipped: { felt: 'felt-green', back: 'back-blue', title: 'title-none', frame: 'frame-none' },
-      ledger: { opening, bonusWheel: 0, rescueWheel: 0, quests: 0, promo: 0, interest: 0, shop: 0, admin: 0, tournament: 0 },
+      ledger: { opening, bonusWheel: 0, rescueWheel: 0, quests: 0, promo: 0, interest: 0, shop: 0, admin: 0, tournament: 0, stars: 0 },
       vault: { balance: 0, day: '', minToday: 0 },   // saved chips: can't be bet, earn capped daily interest
       spins: [],    // recent wheel results, newest last (capped)
       trophies: [], // tournament finishes that won a trophy: { week, place, of }
+      stars: {},    // star tournament entries by event id (online only: the server writes them)
     };
   }
 
@@ -857,6 +957,7 @@
     QUESTS, QUEST_CHIPS, dayKey, dailyQuests, questText, advanceQuest, questReward,
     CHALLENGES, CHALLENGE_MULT, CHALLENGE_XP_MULT, dailyChallenge, isHard,
     TOURNEY, tourneyWeek, tourneyTable, tourneyBounds, tourneyStandings, tourneyPrize,
+    STARS, starLevel, starEvent, starEventsAt, starsFor, recordStars, starPrize, payStars,
     VAULT, vaultInterest, vaultAccrue, vaultMove,
     SHOP, SHOP_BY_ID, COLLECTIONS, shopCycle, shopPrice, weekIndex, weekStart,
     blankEcon, normalizeEcon, levelOf, tierOf, grant, addXp, ensureQuests, accrueVault, afterRound,

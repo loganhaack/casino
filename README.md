@@ -240,6 +240,14 @@ through saving (the vault), not handouts. Never through odds.
 - [x] Linked progressive jackpots (Mini/Minor must-hit-by with published
       SHA-256 commitments, Major/Grand mystery), big-hit popups, sound.
 
+### Star tournaments (done)
+
+Short events, back to back on the casino clock, for every game and stake
+level; you're entered by playing online. Stars scale with the win; when an
+event ends a house-funded pot (1% of what was wagered in it) is split by
+stars and paid automatically. Needs the migration
+`supabase/migrations/20261202000001_stars.sql` (paste into the SQL Editor).
+
 ### Floor realism (next)
 
 Making it feel like a real Strip casino floor. Done one at a time, in this
