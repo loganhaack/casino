@@ -395,6 +395,29 @@
   .pg-tag:empty { display: none; }
   .pg-tag { font: 700 10px var(--mono); padding: 1px 5px; border-radius: 4px; margin-left: 4px; text-transform: none; letter-spacing: 0; }
   .pg-tag.win { background: rgba(111,208,140,.2); color: #6fd08c; } .pg-tag.lost { background: rgba(240,122,106,.18); color: #f07a6a; }
+  /* ---------- baccarat ---------- */
+  .bc-felt { background: radial-gradient(ellipse at 50% 0%, #2b6a4f 0%, #123a2b 100%); }
+  .bc-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .bc-side { border-radius: 12px; padding: 8px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .bc-p { background: rgba(40,110,220,.14); border: 1px solid rgba(90,150,255,.35); }
+  .bc-b { background: rgba(220,50,50,.13); border: 1px solid rgba(255,100,100,.35); }
+  .bc-side.won { box-shadow: 0 0 0 2px var(--chip), 0 0 22px rgba(232,197,71,.35); }
+  .bc-hl { font: 700 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+  .bc-tot { display: inline-block; min-width: 26px; padding: 1px 7px; margin-left: 6px; border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; letter-spacing: 0; }
+  .bc-tot:empty { display: none; }
+  .bc-side .cards { justify-content: center; min-height: 108px; }
+  .bc-side .card + .card { margin-left: -14px; }
+  .bc-side .card.third { transform: rotate(90deg); margin-left: 10px; }
+  .bc-bets { grid-template-columns: 1fr 1.3fr 1fr 1.3fr 1fr; }
+  .bc-bpl .name { color: #8fb6ff; } .bc-bbk .name { color: #ff9a9a; } .bc-bt .name { color: #7fe0a6; }
+  .bc-road-wrap { margin-top: 12px; }
+  .bc-road-h { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.55); margin-bottom: 5px; }
+  .bc-road { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 18px); grid-auto-columns: 18px; gap: 3px;
+    background: #f4efe2; border-radius: 8px; padding: 6px; overflow-x: auto; min-height: 126px; }
+  .bc-bead { width: 18px; height: 18px; border-radius: 50%; position: relative; color: #fff; font: 700 10px/18px var(--mono); text-align: center; }
+  .bc-bead.p { background: #2a63d4; } .bc-bead.b { background: #d23a3a; } .bc-bead.t { background: #23955a; }
+  .bc-bead i { position: absolute; width: 6px; height: 6px; border-radius: 50%; border: 1px solid #fff; }
+  .bc-bead i.pp { background: #2a63d4; left: -1px; bottom: -1px; } .bc-bead i.bp { background: #d23a3a; right: -1px; top: -1px; }
   /* ---------- video poker: a machine, not a felt ---------- */
   .vp-felt { background: linear-gradient(180deg, #232733 0%, #14161d 100%); border-color: #3b3f4b; }
   .vp-machines { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
@@ -584,6 +607,10 @@
     .fl-card2 { flex-wrap: wrap; }
     .st-row { grid-template-columns: 1fr 1fr; }
     .starbar { font-size: 12px; }
+    .bc-bets { grid-template-columns: 1fr 1fr 1fr; }
+    .bc-bets .bc-bpl { grid-column: 1; grid-row: 1; } .bc-bets .bc-bt { grid-column: 2; grid-row: 1; } .bc-bets .bc-bbk { grid-column: 3; grid-row: 1; }
+    .bc-side { padding: 6px 4px 8px; } .bc-side .cards { min-height: 80px; } .bc-side .card + .card { margin-left: -26px; }
+    .bc-side .card.third { margin-left: 4px; }
     .vp-pay { font-size: 10px; } .vp-pay td { padding: 0 3px; }
     .vp-screen { padding: 6px 6px 4px; }
     .vp-cards { gap: 5px; min-height: 104px; margin-top: 8px; }
@@ -912,6 +939,7 @@
       <button data-game="tcp"><span class="long">Three Card Poker</span><span class="short">Poker</span></button>
       <button data-game="bj">Blackjack</button>
       <button data-game="pg">Pai Gow</button>
+      <button data-game="bc">Baccarat</button>
       <button data-game="vp"><span class="long">Video Poker</span><span class="short">V. Poker</span></button>
       <button data-game="fb">Free Bet</button>
       <button data-game="roulette">Roulette</button>
@@ -1349,6 +1377,40 @@
   <div class="panel" style="margin-top:14px"><h3>Rules, paytables and the house way</h3><div id="pgRules" class="pg-rules"></div></div>
   </section>
 
+  <!-- ===================== BACCARAT ===================== -->
+  <section id="game-bc" hidden>
+  <div class="felt bc-felt">
+    <div class="bc-hands">
+      <div class="bc-side bc-p"><div class="bc-hl">Player <span class="bc-tot" id="bcPTot"></span></div><div class="cards" id="bcPCards"></div></div>
+      <div class="bc-side bc-b"><div class="bc-hl">Banker <span class="bc-tot" id="bcBTot"></span></div><div class="cards" id="bcBCards"></div></div>
+    </div>
+    <div class="bets bc-bets">
+      <div class="betbox bc-bp" id="bcbox-playerPair"><div class="name">P Pair 11:1</div><div class="val" id="bcbet-playerPair">0</div><div class="res" id="bcres-playerPair"></div>
+        <div class="adj"><button data-bcbet="playerPair" data-d="-1">&minus;</button><button data-bcbet="playerPair" data-d="1">+</button></div></div>
+      <div class="betbox bc-bpl" id="bcbox-player"><div class="name">Player 1:1</div><div class="val" id="bcbet-player">0</div><div class="res" id="bcres-player"></div>
+        <div class="adj"><button data-bcbet="player" data-d="-1">&minus;</button><button data-bcbet="player" data-d="1">+</button></div></div>
+      <div class="betbox bc-bt" id="bcbox-tie"><div class="name">Tie 8:1</div><div class="val" id="bcbet-tie">0</div><div class="res" id="bcres-tie"></div>
+        <div class="adj"><button data-bcbet="tie" data-d="-1">&minus;</button><button data-bcbet="tie" data-d="1">+</button></div></div>
+      <div class="betbox bc-bbk" id="bcbox-banker"><div class="name">Banker 19:20</div><div class="val" id="bcbet-banker">0</div><div class="res" id="bcres-banker"></div>
+        <div class="adj"><button data-bcbet="banker" data-d="-1">&minus;</button><button data-bcbet="banker" data-d="1">+</button></div></div>
+      <div class="betbox bc-bp" id="bcbox-bankerPair"><div class="name">B Pair 11:1</div><div class="val" id="bcbet-bankerPair">0</div><div class="res" id="bcres-bankerPair"></div>
+        <div class="adj"><button data-bcbet="bankerPair" data-d="-1">&minus;</button><button data-bcbet="bankerPair" data-d="1">+</button></div></div>
+    </div>
+    <div class="rail" id="bcRail"></div>
+    <div class="actions">
+      <button id="bcClear" class="ghost">Clear</button>
+      <button id="bcDeal">Deal</button>
+    </div>
+    <div class="msg" id="bcMsg">Bet on Player or Banker (or the Tie and pairs), then deal.</div>
+    <div class="bc-road-wrap"><div class="bc-road-h">Scoreboard <span class="sub" id="bcRoadSum"></span></div><div class="bc-road" id="bcRoad"></div></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>Session &mdash; observed vs. exact</h3><table id="bcStats"></table></div>
+    <div class="panel"><h3>Hand log</h3><div class="log" id="bcLog"></div></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>Rules and odds</h3><div id="bcRules" class="pg-rules"></div></div>
+  </section>
+
   <!-- ===================== VIDEO POKER ===================== -->
   <section id="game-vp" hidden>
   <div class="felt vp-felt">
@@ -1453,6 +1515,8 @@
 <script src="paigow-core.js"></script>
 <!-- Video poker: deal, draw, paytables' categories, and the exact best-hold math (shared with the tests and the server). -->
 <script src="video-poker-core.js"></script>
+<!-- Baccarat: the shoe, the drawing rules, settle (shared with the tests and the server). -->
+<script src="baccarat-core.js"></script>
 <!-- Sound effects, synthesized (no files). Presentation only. -->
 <script src="sound.js"></script>
 <!-- Economy (ranks, wheels, quests, events, shop). Grants chips only; never
@@ -1572,6 +1636,7 @@ const blankState = () => ({
   fb: blankBj(),                 // Free Bet blackjack table (same shape)
   pg: blankPg(),                 // Pai Gow: bets, the hand being set (persisted), stats
   vp: blankVp(),                 // video poker: machine, coins, the hand being held (persisted), stats
+  bc: blankBc(),                 // baccarat: bets, scoreboard, stats (a hand is dealt and settled in one step)
   bjSeat: 'bj',                  // the blackjack table the Blackjack tab returns to
   econ: blankEcon(),
 });
@@ -1616,7 +1681,7 @@ function blankBj() {
 
 /** Sum of every game's tracked net result. */
 function gameNets(s) {
-  return s.stats.net + BJ_IDS.reduce((n, t) => n + s[t].stats.net, 0) + slotsNet(s) + s.rl.stats.net + (s.pg ? s.pg.stats.net : 0) + (s.vp ? s.vp.stats.net : 0);
+  return s.stats.net + BJ_IDS.reduce((n, t) => n + s[t].stats.net, 0) + slotsNet(s) + s.rl.stats.net + (s.pg ? s.pg.stats.net : 0) + (s.vp ? s.vp.stats.net : 0) + (s.bc ? s.bc.stats.net : 0);
 }
 
 /** Chips already taken from the bankroll for rounds that haven't settled. */
@@ -1663,6 +1728,9 @@ function load() {
       s.vp = Object.assign(blankVp(), parsed.vp || {});
       s.vp.stats = Object.assign(blankVp().stats, (parsed.vp || {}).stats || {});
       if (!TABLE_RULES.videoPoker.machines[s.vp.machine]) s.vp.machine = blankVp().machine;
+      s.bc = Object.assign(blankBc(), parsed.bc || {});
+      s.bc.bets = Object.assign(blankBc().bets, (parsed.bc || {}).bets || {});
+      s.bc.stats = Object.assign(blankBc().stats, (parsed.bc || {}).stats || {});
       s.rl = Object.assign(blankRl(), parsed.rl || {});
       s.rl.stats = Object.assign(blankRl().stats, (parsed.rl || {}).stats || {});
       const e = blankEcon();
@@ -2839,12 +2907,14 @@ function bjRenderFloor() {
 }
 
 function showGame(g) {
-  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney', 'pg', 'vp'].includes(g) ? g : 'tcp';
+  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney', 'pg', 'vp', 'bc'].includes(g) ? g : 'tcp';
   const isBj = !!BJ_TABLES[S.game];
   $('game-bj').hidden = !isBj;
   $('game-tcp').hidden = S.game !== 'tcp';
   $('game-pg').hidden = S.game !== 'pg';
   if (S.game === 'pg' && !animBusy()) pgRestore(online() && pgRound() ? 'Your hand, as the server has it.' : '');
+  $('game-bc').hidden = S.game !== 'bc';
+  if (S.game === 'bc' && !animBusy()) bcRestore('');
   $('game-vp').hidden = S.game !== 'vp';
   if (S.game === 'vp' && !animBusy()) vpRestore(online() && vpRound() ? 'Your hand, as the server has it.' : '');
   $('game-rewards').hidden = S.game !== 'rewards';
@@ -2862,7 +2932,7 @@ function showGame(g) {
   starBar();
   if (STAR_GAME_OF(S.game) && online()) starsLoad(false);
   if (typeof SFX === 'object' && SFX.ambient) {   // the floor's background sound follows you between areas
-    SFX.ambient(S.game === 'slots' || S.game === 'vp' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'roulette' ? 'pit' : 'floor');
+    SFX.ambient(S.game === 'slots' || S.game === 'vp' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'bc' || S.game === 'roulette' ? 'pit' : 'floor');
   }
   const navOn = isBj && FLOOR[S.game].game === 'bj' ? 'bj' : S.game;   // every blackjack table lights "Blackjack"
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.game === navOn));
@@ -3030,6 +3100,9 @@ const LOBBY = [
         { key: 'pg', name: 'Pai Gow Poker', room: 'Main floor', lim: limTxt(TABLE_RULES.paigow.minBet, null),
           head: 'Joker deck &middot; set 5 + 2 &middot; 5% commission', edge: `${pct2(TABLE_RULES.paigowHouseEdge)} edge (house way) &middot; side bets ${pct2(TABLE_RULES.paigowHedgeEdge)}-${pct2(TABLE_RULES.paigowBonusEdge)}`,
           tag: (online() ? G().pg : S.pg).round ? 'HAND IN PLAY' : '' },
+        { key: 'bc', name: 'Baccarat', room: 'High limit', lim: limTxt(TABLE_RULES.baccarat.bets.player.min, null),
+          head: `Punto banco &middot; ${TABLE_RULES.baccarat.decks} decks &middot; Tie 8:1 &middot; pairs 11:1`,
+          edge: `Banker ${pct2(TABLE_RULES.baccaratEdge.banker)}, Player ${pct2(TABLE_RULES.baccaratEdge.player)} edge, exact` },
         { key: 'tcp', name: 'Three Card Poker', room: 'Main floor', lim: limTxt(tc.minBet, null),
           head: 'Ante and Play &middot; Pair Plus &middot; 6 Card Bonus',
           edge: `${pct2(TABLE_RULES.tcpHouseEdge.ante)} of the ante, exact` },
@@ -3064,24 +3137,24 @@ const LOBBY = [
    wheel and slot bank is a spot you can click; hovering (or a first tap on a
    touch screen) shows its stakes, rules and edge below the map. Two layouts:
    wide for desktops, tall for phones, so labels stay readable. */
-const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', pg: '#0e5c5a', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
+const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', pg: '#0e5c5a', bc: '#4a2a6b', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
 const FL_SLOT = { gilded: ['#e8c547', '#3a2a08'], galleon: ['#38a3d1', '#0b2433'], lantern: ['#e0463a', '#3a0d0b'], forge: ['#ff7a1a', '#2b1208'] };
 const FL_SHORT = { bj: ['Blackjack', 'Main floor'], bjlo: ['Blackjack', 'Low limit 6:5'], bjhi: ['Blackjack', 'High limit'], fb: ['Free Bet', 'Blackjack'],
-  tcp: ['Three Card', 'Poker'], pg: ['Pai Gow', 'Poker'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
+  tcp: ['Three Card', 'Poker'], pg: ['Pai Gow', 'Poker'], bc: ['Baccarat', 'Punto banco'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
 const FL_LAYOUT = {
   wide: { w: 1000, h: 720,
     zones: [{ x: 20, y: 20, w: 470, h: 260, label: 'Blackjack pit' }, { x: 20, y: 300, w: 470, h: 190, label: 'Main floor' },
             { x: 20, y: 510, w: 470, h: 190, label: 'High limit salon', salon: true }, { x: 510, y: 20, w: 470, h: 470, label: 'Slot floor' }],
     rooms: [{ key: 'go:rewards', x: 510, y: 510, w: 225, h: 190, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
             { key: 'go:tourney', x: 755, y: 510, w: 225, h: 190, label: 'Tournament room', sub: 'Star events + the weekly' }],
-    at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [140, 580], 'rl:european': [370, 590] },
+    at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [95, 580], bc: [240, 580], 'rl:european': [405, 590] },
     banks: { x: 545, y: 72, w: 400, dy: 88, cabs: 7 } },
   tall: { w: 600, h: 1200,
     zones: [{ x: 15, y: 15, w: 570, h: 250, label: 'Blackjack pit' }, { x: 15, y: 280, w: 570, h: 180, label: 'Main floor' },
             { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true }, { x: 15, y: 680, w: 570, h: 370, label: 'Slot floor' }],
     rooms: [{ key: 'go:rewards', x: 15, y: 1065, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
             { key: 'go:tourney', x: 308, y: 1065, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
-    at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [160, 550], 'rl:european': [440, 560] },
+    at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [105, 550], bc: [280, 550], 'rl:european': [455, 560] },
     banks: { x: 45, y: 730, w: 510, dy: 64, cabs: 8 } },
 };
 let flSel = null, flHover = null, flPointer = 'mouse';   // selected (touch) / pointed-at spot; how the player points
@@ -3175,10 +3248,10 @@ function renderLobby() {
       flText(lx, ly, sh[0], 'fl-lbl', 'middle') + flText(lx, ly + 17, sh[1], 'fl-lbl2', 'middle') +
       flText(lx, ly + 33, t.lim, 'fl-sub', 'middle') + (t.tag ? flTag(lx, ly - 110, t.tag) : '') + '</g>';
   };
-  for (const key of ['bj', 'bjlo', 'fb', 'bjhi', 'tcp', 'pg']) {
+  for (const key of ['bj', 'bjlo', 'fb', 'bjhi', 'tcp', 'pg', 'bc']) {
     const t = tiles[key], [x, y] = L.at[key];
     if (!t) continue;
-    const cards = key === 'tcp' ? [0, 1, 2] : key === 'pg' ? [0, 1, 2, 3] : [0, 1];
+    const cards = key === 'tcp' ? [0, 1, 2] : key === 'pg' ? [0, 1, 2, 3] : key === 'bc' ? [0, 1, 2, 3] : [0, 1];
     svg += spot(t, flCardTable(t, x, y, cards), x, y + 72);
   }
   for (const key of ['rl:american', 'rl:european']) {
@@ -3895,6 +3968,7 @@ function tnBlankSet() {
   g.tcp = { seq: 0, round: null, last: null, bets: tb.bets, stats: tb.stats, history: [] };
   g.pg = Object.assign(blankPg(), { seq: 0, last: null });
   g.vp = Object.assign(blankVp(), { seq: 0, last: null });
+  g.bc = Object.assign(blankBc(), { seq: 0, last: null });
   g.slots = mergeSlots(undefined);
   for (const id of SLOTS.MACHINE_IDS) { g.slots.m[id].free = null; g.slots.m[id].last = null; g.slots.m[id].seq = 0; }
   g.rl = Object.assign(blankRl(), { bets: {}, recent: [], seq: { american: 0, european: 0 } });
@@ -3913,6 +3987,7 @@ function tnLoad(entry) {
     onTcpApply(v.tcp);
     onPgApply(v.pg);
     onVpApply(v.vp);
+    onBcApply(v.bc);
     for (const id of SLOTS.MACHINE_IDS) onSlotApply(id, v['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) onRlApply(wid, v['rl_' + wid]);
   } finally { ON.tn.loading = false; }
@@ -3976,7 +4051,7 @@ function tnBootCheck() {
    =========================================================================== */
 
 const STB = { data: null, at: 0, loading: false, timer: 0 };
-const STAR_GAME_OF = (g) => (BJ_TABLES[g] ? FLOOR[g].game : { slots: 'slots', roulette: 'roulette', tcp: 'tcp', pg: 'pg', vp: 'vp' }[g] || null);
+const STAR_GAME_OF = (g) => (BJ_TABLES[g] ? FLOOR[g].game : { slots: 'slots', roulette: 'roulette', tcp: 'tcp', pg: 'pg', vp: 'vp', bc: 'bc' }[g] || null);
 const starLevelName = (id) => (ECON.STARS.levels.find(l => l.id === id) || {}).name || '';
 const starGameName = (g) => (ECON.STARS.games[g] || {}).name || g;
 const starIcons = (n) => '&#9733;'.repeat(Math.max(0, Math.min(3, n)));
@@ -4786,11 +4861,12 @@ function onSave() {
   try {
     const tcp = { bets: ON.tcp.bets, stats: ON.tcp.stats, history: ON.tcp.history.slice(-200) };
     const pg = { bets: ON.pg.bets, stats: ON.pg.stats, history: ON.pg.history.slice(-200) };
+    const bc = { bets: ON.bc.bets, stats: ON.bc.stats, history: ON.bc.history.slice(-200) };
     const vp = { machine: ON.vp.machine, coins: ON.vp.coins, denom: ON.vp.denom, stats: ON.vp.stats, history: ON.vp.history.slice(-200) };
     const rl = { wheel: ON.rl.wheel, chip: ON.rl.chip, lastBets: ON.rl.lastBets, stats: ON.rl.stats, history: ON.rl.history.slice(-200) };
     const slots = { machine: ON.slots.machine, m: {} };
     for (const id of SLOTS.MACHINE_IDS) { const x = ON.slots.m[id]; slots.m[id] = { level: x.level, stats: x.stats, history: x.history.slice(-200) }; }
-    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, pg, vp, slots, rl }));
+    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, pg, vp, bc, slots, rl }));
   } catch (e) { /* storage blocked: display stats just won't survive a reload */ }
 }
 
@@ -4853,6 +4929,9 @@ async function onBoot() {
   const pb = blankPg();
   ON.pg = Object.assign(pb, { seq: 0, last: null, bets: (mine.pg && mine.pg.bets) || pb.bets,
     stats: Object.assign(pb.stats, (mine.pg && mine.pg.stats) || {}), history: (mine.pg && mine.pg.history) || [] });
+  const cb = blankBc(), mc = mine.bc || {};
+  ON.bc = Object.assign(cb, { seq: 0, last: null, road: [], bets: Object.assign(cb.bets, mc.bets || {}),
+    stats: Object.assign(cb.stats, mc.stats || {}), history: mc.history || [] });
   const vb = blankVp(), mv = mine.vp || {};
   ON.vp = Object.assign(vb, { seq: 0, last: null, machine: VP_RULES.machines[mv.machine] ? mv.machine : vb.machine,
     coins: mv.coins || vb.coins, denom: VP_RULES.denoms.includes(mv.denom) ? mv.denom : vb.denom,
@@ -4871,6 +4950,7 @@ async function onBoot() {
     if (d.tables.tcp) onTcpApply(d.tables.tcp);
     if (d.tables.pg) onPgApply(d.tables.pg);
     if (d.tables.vp) onVpApply(d.tables.vp);
+    if (d.tables.bc) onBcApply(d.tables.bc);
     for (const id of SLOTS.MACHINE_IDS) if (d.tables['slot_' + id]) onSlotApply(id, d.tables['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) if (d.tables['rl_' + wid]) onRlApply(wid, d.tables['rl_' + wid]);
     onJackpot(d);
@@ -6217,6 +6297,249 @@ $('game-pg').addEventListener('keydown', (e) => {
   const c = e.target && e.target.closest ? e.target.closest('[data-pgc]') : null;
   if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pgPick(+c.dataset.pgc); }
 });
+
+/* ===========================================================================
+   BACCARAT: baccarat-core.js (BACCARAT) is the game, the same code
+   enumerate-baccarat.js walks and the online server deals. One click = one
+   whole hand (nobody decides anything once the bets are down). This section
+   moves chips offline (stake and settle in one step) and draws. Never
+   compute a payout here: BACCARAT.settle() does.
+   =========================================================================== */
+
+const BC_RULES = BACCARAT.checkRules(TABLE_RULES.baccarat);
+const BC_ROAD = 72;
+function blankBc() {
+  return {
+    bets: { player: 0, banker: 20, tie: 0, playerPair: 0, bankerPair: 0 },
+    road: [],      // recent results for the scoreboard: winner letter + 'p'/'b' for pairs
+    stats: { hands: 0, wagered: 0, net: 0, player: 0, banker: 0, tie: 0, naturals: 0, pp: 0, bp: 0,
+             by: { player: [0, 0], banker: [0, 0], tie: [0, 0], playerPair: [0, 0], bankerPair: [0, 0] } },   // [wagered, net]
+    history: [],
+  };
+}
+/** Baccarat state for the current mode: this browser's offline, the server's view (plus display stats) online. */
+const BCS = () => (online() ? G().bc : S.bc);
+let bcShown = null;   // the last hand on the felt, for redraws
+
+function bcRenderBets() {
+  const b = BCS().bets;
+  for (const k of BACCARAT.BET_KEYS) { $('bcbet-' + k).textContent = (b[k] || 0).toLocaleString(); $('bcbox-' + k).classList.toggle('active', b[k] > 0); }
+}
+function bcClearResults() { for (const k of BACCARAT.BET_KEYS) { $('bcres-' + k).textContent = ''; $('bcres-' + k).className = 'res'; } }
+
+/** The scoreboard: a bead plate, six beads a column, oldest first. */
+function bcRenderRoad() {
+  const road = BCS().road || [];
+  $('bcRoad').innerHTML = road.map(x => {
+    const w = x[0], f = x.slice(1);
+    return `<div class="bc-bead ${w}" title="${{ p: 'Player', b: 'Banker', t: 'Tie' }[w]}">${w.toUpperCase()}` +
+      (f.includes('p') ? '<i class="pp"></i>' : '') + (f.includes('b') ? '<i class="bp"></i>' : '') + '</div>';
+  }).join('');
+  const n = { p: 0, b: 0, t: 0 };
+  for (const x of road) n[x[0]]++;
+  $('bcRoadSum').textContent = road.length ? `last ${road.length}: Player ${n.p} · Banker ${n.b} · Tie ${n.t}` : '';
+  const el = $('bcRoad');
+  if (el.scrollWidth) el.scrollLeft = el.scrollWidth;
+}
+
+/** Cards on the felt. fx(i, side) gives card i of a side its deal animation. */
+function bcRenderHand(player, banker, fx) {
+  for (const [side, cards] of [['P', player], ['B', banker]]) {
+    const el = $(`bc${side}Cards`);
+    el.innerHTML = '';
+    if (!cards) { emptySlots(el, 2); continue; }
+    cards.forEach((c, i) => { const d = cardEl(c, false, fx && fx(i, side)); if (i === 2 && d.classList) d.classList.add('third'); el.appendChild(d); });
+  }
+}
+
+/* ---------- deal ---------- */
+
+// The animation gate (animBusy) lives in the click handler, never here, so the game logic can't depend on it.
+function bcDeal() {
+  if (online() && ON.busy) return;
+  const bets = Object.assign({}, BCS().bets), err = BACCARAT.betError(bets, BC_RULES);
+  if (err) { $('bcMsg').textContent = err; return; }
+  const limit = econMaxBet(), stake = BACCARAT.BET_KEYS.reduce((n, k) => n + (bets[k] || 0), 0);
+  if (Math.max(...BACCARAT.BET_KEYS.map(k => bets[k] || 0)) > limit) { $('bcMsg').textContent = `Your table limit is ${limit.toLocaleString()} per bet. Rank up to raise it.`; return; }
+  if (bankroll() < stake) { $('bcMsg').innerHTML = 'Not enough chips.' + (online() ? onBrokeHint() : econRescueHint()); return; }
+  if (online()) return onBcSend({ op: 'deal', table: 'bc', seq: G().bc.seq, bets });
+  // Settlement is BACCARAT.settle(), the only place baccarat pays.
+  const hand = BACCARAT.deal(BC_RULES, randInt);
+  const res = BACCARAT.settle(bets, hand, BC_RULES);
+  S.chips += res.returned - res.stake;
+  S.bc.road = [...S.bc.road, res.winner[0] + (res.playerPair ? 'p' : '') + (res.bankerPair ? 'b' : '')].slice(-BC_ROAD);
+  const econLines = econAfterRound(BACCARAT.facts(res, BC_RULES.bets.player.min));
+  bcSettled(res, bets, hand.player, hand.banker, econLines);
+  save();
+}
+
+/**
+ * A settled hand (offline, or the server's result online): deal it out card
+ * by card, then show totals, the winner and every bet's result; record display
+ * stats. No chips move here.
+ */
+function bcSettled(res, bets, player, banker, econLines) {
+  bankHold(bankroll() - res.returned + res.stake);
+  bcShown = { res, bets, player, banker };
+  bcRenderBets();
+  bcClearResults();
+  $('bcPTot').textContent = ''; $('bcBTot').textContent = '';
+  for (const s of ['bc-p', 'bc-b']) { const el = document.querySelector && document.querySelector('.' + s); if (el && el.classList) el.classList.remove('won'); }
+  const tc = animLeft();
+  BACCARAT.BET_KEYS.filter(k => bets[k] > 0).forEach((k, i) => chipFly($('bcRail'), $('bcbet-' + k), bets[k], tc + i * CHIP.gap));
+  // P, B, P, B, then the third cards with a pause before each (the suspense is in the draw)
+  const t0 = tc + ANIM.step, at = { P: [t0, t0 + 2 * ANIM.step], B: [t0 + ANIM.step, t0 + 3 * ANIM.step] };
+  let t = t0 + 3 * ANIM.step;
+  if (player.length === 3) { t += ANIM.dealerStep; at.P.push(t); }
+  if (banker.length === 3) { t += ANIM.dealerStep; at.B.push(t); }
+  bcRenderHand(player, banker, (i, side) => ({ deal: at[side][i] }));
+  const revealed = t + ANIM.deal;
+  animHold(revealed);
+  const show = () => {
+    if (bcShown && bcShown.res !== res) return;
+    $('bcPTot').textContent = res.p; $('bcBTot').textContent = res.b;
+    const won = res.winner === 'player' ? '.bc-p' : res.winner === 'banker' ? '.bc-b' : null;
+    const el = won && document.querySelector ? document.querySelector(won) : null;
+    if (el && el.classList) el.classList.add('won');
+    bcRenderRoad();
+  };
+  if (ANIM.off) show(); else setTimeout(show, revealed);
+  const name = { player: 'Player', banker: 'Banker', tie: 'Tie' }[res.winner];
+  const lines = [`<b>${res.winner === 'tie' ? `Tie, ${res.p} to ${res.b}` : `${name} wins, ${Math.max(res.p, res.b)} to ${Math.min(res.p, res.b)}`}</b>` +
+    (res.natural ? ' (natural)' : '') + (res.playerPair ? ' &middot; Player pair' : '') + (res.bankerPair ? ' &middot; Banker pair' : '')];
+  for (const k of BACCARAT.BET_KEYS) {
+    if (!bets[k]) continue;
+    const net = res.ret[k] - bets[k];
+    $('bcres-' + k).textContent = net > 0 ? `+${net}` : net < 0 ? `${net}` : 'push';
+    $('bcres-' + k).className = 'res ' + (net > 0 ? 'win' : net < 0 ? 'lost' : 'pushc');
+    animLater($('bcres-' + k), revealed);
+  }
+  lines.push(`<span class="sub">Net this hand: ${res.net >= 0 ? '+' : ''}${res.net.toLocaleString()}</span>`);
+  if (econLines && econLines.length) lines.push(...econLines);
+  $('bcMsg').innerHTML = lines.join('<br>') + (online() ? onBrokeHint() : econRescueHint());
+  animLater($('bcMsg'), revealed);
+
+  const st = BCS().stats;
+  st.hands++; st.wagered += res.stake; st.net += res.net; st[res.winner]++;
+  if (res.natural) st.naturals++;
+  if (res.playerPair) st.pp++;
+  if (res.bankerPair) st.bp++;
+  for (const k of BACCARAT.BET_KEYS) if (bets[k]) { st.by[k][0] += bets[k]; st.by[k][1] += res.ret[k] - bets[k]; }
+  const hist = BCS().history;
+  hist.push({ n: st.hands, t: Date.now(), player: player.join(','), banker: banker.join(','), winner: res.winner, p: res.p, b: res.b,
+              bets: Object.assign({}, bets), staked: res.stake, net: res.net });
+  if (hist.length > 2000) hist.splice(0, hist.length - 2000);
+
+  if (res.net > 0) sfx('win', revealed, res.net >= 5 * res.stake ? 2 : 1);
+  if (res.net >= 15 * res.stake && res.net >= 100) setTimeout(() => bigHit('Big win', res.net, 'Baccarat', null, { bet: res.stake, ladder: 'table' }), revealed + 400);
+  bankRelease();
+  bcRenderStats(); bcRenderLog();
+  if (online()) onSave();
+}
+
+/* ---------- stats, log, rules ---------- */
+
+function bcExact() {
+  // Outcome probabilities straight from the published-checked edges: P(banker) etc. aren't stored, so derive
+  // them from the even-money edges (see enumerate-baccarat.js): e_p = pB - pP, e_b = pP - 0.95 pB, pT = 1 - pP - pB.
+  const E = TABLE_RULES.baccaratEdge, r = BC_RULES.bets.banker.pays[0] / BC_RULES.bets.banker.pays[1];
+  const pB = (E.player + E.banker) / (1 - r), pP = pB - E.player;
+  return { banker: pB, player: pP, tie: 1 - pB - pP };
+}
+function bcRenderStats() {
+  const s = BCS().stats, n = s.hands, X = bcExact();
+  const pct = (x, d) => d ? (100 * x / d).toFixed(2) + '%' : '&ndash;';
+  const ret = ([w, net]) => w ? (net >= 0 ? '+' : '') + (100 * net / w).toFixed(2) + '%' : '&ndash;';
+  const rows = [
+    ['Hands', n.toLocaleString()],
+    ['Wagered / net', `${s.wagered.toLocaleString()} / ${s.net >= 0 ? '+' : ''}${s.net.toLocaleString()}`],
+    ['Banker / Player / Tie', n ? `${pct(s.banker, n)} / ${pct(s.player, n)} / ${pct(s.tie, n)} <span class="sub">(exact ${(100 * X.banker).toFixed(2)} / ${(100 * X.player).toFixed(2)} / ${(100 * X.tie).toFixed(2)})</span>` : '&ndash;'],
+  ];
+  for (const k of BACCARAT.BET_KEYS) if (s.by[k][0]) rows.push([`${BC_RULES.bets[k].name} return`, `${ret(s.by[k])} <span class="sub">(exact ${(-100 * TABLE_RULES.baccaratEdge[k]).toFixed(2)}%)</span>`]);
+  $('bcStats').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+}
+function bcRenderLog() {
+  const h = BCS().history.slice(-30).reverse();
+  const cards = (s) => s.split(',').map(x => BACCARAT.cardName(+x)).join(' ');
+  $('bcLog').innerHTML = h.length ? h.map(x =>
+    `<div class="row"><span>#${x.n}</span> P <span>${cards(x.player)}</span> (${x.p}) &middot; B <span>${cards(x.banker)}</span> (${x.b}) ` +
+    `<span class="${x.net > 0 ? 'win' : x.net < 0 ? 'lost' : 'pushc'}">${x.net >= 0 ? '+' : ''}${x.net}</span></div>`).join('')
+    : '<div class="hint" style="margin:0">No hands yet.</div>';
+}
+function bcRenderRules() {
+  const B = BC_RULES.bets, E = TABLE_RULES.baccaratEdge, X = bcExact(), row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
+  $('bcRules').innerHTML =
+    `<p>Punto banco from a ${BC_RULES.decks}-deck shoe, reshuffled for every hand. Player and Banker each get two cards; a hand is worth its points ` +
+    'mod 10 (ace 1, 2-9 face value, 10s and faces 0). A natural (8 or 9) stands both hands. Otherwise the Player draws on 0-5 and stands on 6-7, ' +
+    'and the Banker draws by the fixed chart below. Nobody makes a choice after the bets are down: you just pick a side.</p>' +
+    '<table><tr><th>Banker has</th><th>Banker draws when the Player\'s third card is</th></tr>' +
+    '<tr><td>0-2</td><td>anything (and on 0-5 when the Player stood)</td></tr><tr><td>3</td><td>anything but an 8</td></tr>' +
+    '<tr><td>4</td><td>2-7</td></tr><tr><td>5</td><td>4-7</td></tr><tr><td>6</td><td>6-7 (stands if the Player stood)</td></tr><tr><td>7</td><td>never</td></tr></table>' +
+    '<table style="margin-top:10px"><tr><th>Bet</th><th>Pays</th><th>House edge (exact)</th></tr>' +
+    BACCARAT.BET_KEYS.map(k => row(`${B[k].name} <span class="sub">(${B[k].min}+, steps of ${B[k].step})</span>`,
+      `${B[k].pays[0]} to ${B[k].pays[1]}` + (k === 'banker' ? ' (5% commission)' : k === 'player' || k === 'banker' ? '' : ''), (100 * E[k]).toFixed(4) + '%')).join('') + '</table>' +
+    `<p class="sub" style="margin-top:8px">Player and Banker push on a tie. Banker bets go in steps of ${B.banker.step} so the 19-to-20 pay is always whole chips. ` +
+    `Exact: every card sequence the shoe can deal (1,659,001 distinct hands by rank) walked through this game's own drawing rules and pay, by ` +
+    `enumerate-baccarat.js, which matches the published ${BC_RULES.decks}-deck figures: Banker wins ${(100 * X.banker).toFixed(4)}%, Player ` +
+    `${(100 * X.player).toFixed(4)}%, Tie ${(100 * X.tie).toFixed(4)}%. The scoreboard is history, not a prediction: every hand is a fresh shoe.</p>`;
+}
+
+/** Display only: redraw for the current mode (a reload, an online/offline switch, a refused request). */
+function bcRestore(note) {
+  bcRenderBets();
+  if (!bcShown) {
+    bcRenderHand(null, null);
+    $('bcPTot').textContent = ''; $('bcBTot').textContent = '';
+    $('bcMsg').textContent = note || 'Bet on Player or Banker (or the Tie and pairs), then deal.';
+  } else if (note) $('bcMsg').innerHTML = note;
+  bcRenderRoad(); bcRenderStats(); bcRenderLog(); bcRenderRules();
+}
+
+/* ---------- online ---------- */
+
+function onBcApply(view) {
+  if (!view) return;
+  G().bc.seq = view.seq;
+  G().bc.last = view.last;
+  G().bc.road = view.road || [];
+}
+
+/** Send one baccarat hand to the server; show what it dealt and settled. */
+async function onBcSend(body) {
+  if (ON.busy) return;
+  ON.busy = true;
+  let d = null;
+  try { d = await onCall(body); }
+  catch (e) {
+    try { const s2 = await onCall({ op: 'state' }); if (s2.ok) { ON.wallet = s2.wallet; onBcApply(onTables(s2).bc); } } catch (e2) { /* still offline */ }
+    d = { ok: false, message: 'Connection problem. If that hand was dealt, it shows in the log and the scoreboard; try again.' };
+  }
+  if (!ON) return;
+  ON.busy = false;
+  if (d.error === 'signed_out') { $('bcMsg').textContent = d.message; onStop(); return; }
+  if (d.wallet) ON.wallet = d.wallet;
+  if (d.view) onBcApply(d.view);
+  econRenderHeader();
+  if (S.game !== 'bc' || !online()) { onSave(); renderBank(); return; }
+  if (!d.ok) { bcRestore(d.message || 'The server refused that.'); return; }
+  const L = G().bc.last;
+  bcSettled(L.result, L.bets, L.player, L.banker, econAnnounce(d.events || []));
+}
+
+/* ---------- wiring ---------- */
+
+document.querySelectorAll('[data-bcbet]').forEach(b => {
+  b.onclick = () => {
+    if (animBusy() || (online() && ON.busy)) return;
+    const k = b.dataset.bcbet, dir = Math.sign(parseInt(b.dataset.d, 10)), bets = BCS().bets, L = BC_RULES.bets[k];
+    bets[k] = ECON.stepBet(bets[k] || 0, dir, { min: L.min, max: econMaxBet(), multipleOf: L.step, allowZero: true });
+    if (dir > 0 && k === 'player') bets.banker = 0;   // one side or the other
+    if (dir > 0 && k === 'banker') bets.player = 0;
+    bcRenderBets(); save(); if (online()) onSave();
+  };
+});
+$('bcClear').onclick = () => { if (animBusy()) return; for (const k of BACCARAT.BET_KEYS) BCS().bets[k] = 0; bcRenderBets(); save(); if (online()) onSave(); };
+$('bcDeal').onclick = () => { if (!animBusy()) bcDeal(); };
 
 /* ===========================================================================
    VIDEO POKER: video-poker-core.js (VPOKER) is the game, the same code

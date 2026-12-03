@@ -41,11 +41,12 @@
       require('../_shared/jackpot.js'),
       require('../_shared/roulette-core.js'),
       require('../_shared/paigow-core.js'),
-      require('../_shared/video-poker-core.js'));
+      require('../_shared/video-poker-core.js'),
+      require('../_shared/baccarat-core.js'));
   } else {
-    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE, root.PAIGOW, root.VPOKER);
+    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE, root.PAIGOW, root.VPOKER, root.BACCARAT);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE, PAIGOW, VPOKER) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE, PAIGOW, VPOKER, BACCARAT) {
   'use strict';
 
   /** Online tables. Same rules objects the page builds (BJ_TABLES). */
@@ -64,10 +65,11 @@
   /** Roulette wheels: one table each. */
   const RL_TABLES = { rl_american: 'american', rl_european: 'european' };
   const isRoulette = (t) => t in RL_TABLES;
-  /** Every online table: the blackjack tables above, Three Card Poker, Pai Gow, video poker, the slots, roulette. */
-  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', 'pg', 'vp', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
+  /** Every online table: the blackjack tables above, Three Card Poker, Pai Gow, video poker, baccarat, the slots, roulette. */
+  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', 'pg', 'vp', 'bc', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
   const PG_RULES = PAIGOW.checkRules(TABLE_RULES.paigow);
   const VP_RULES = VPOKER.checkRules(TABLE_RULES.videoPoker);
+  const BC_RULES = BACCARAT.checkRules(TABLE_RULES.baccarat);
   const SIDE_KEYS = Object.keys(BJ.SIDE_BETS);
   const ACTIONS = ['insure', 'decline', 'hit', 'stand', 'double', 'split'];
   const TCP_ACTIONS = ['play', 'fold'];
@@ -197,6 +199,8 @@
   function tableView(ts, chips, t) {
     const r = ts.round;
     if (t === 'vp') return { seq: ts.seq, rounds: ts.n, round: vpRoundView(r), last: vpRoundView(ts.last) };
+    // Baccarat holds no secret: the shoe is shuffled and the hand dealt in the same request.
+    if (t === 'bc') return { seq: ts.seq, rounds: ts.n, last: ts.last || null, road: ts.road || [] };
     if (t === 'pg') return { seq: ts.seq, rounds: ts.n, round: pgRoundView(r), last: pgRoundView(ts.last) };
     // A slot table holds no secret: the next spin isn't decided until it's played.
     if (isSlot(t)) return { seq: ts.seq, rounds: ts.n, free: ts.free || null, last: ts.last || null };
@@ -527,6 +531,40 @@
     after(turn, ROULETTE.facts(res, FLOOR[t].min));
   }
 
+  /* ---------------------------------------------------------- baccarat -- */
+
+  // One request = one hand: the bets, a freshly shuffled shoe (BACCARAT.deal),
+  // the fixed drawing rules, BACCARAT.settle(). Nothing to decide, nothing hidden.
+  const BC_ROAD = 72;   // recent results kept for the scoreboard
+
+  function bcDeal(turn, req, randInt) {
+    const ts = turn.ts, a = turn.acct, b = req.bets;
+    if (!b || typeof b !== 'object' || Array.isArray(b)) refuse('bad_request', 'Bad bets.');
+    if (Object.keys(b).some(k => !BACCARAT.BET_KEYS.includes(k))) refuse('bad_request', 'Unknown bet.');
+    const bets = {};
+    for (const k of BACCARAT.BET_KEYS) bets[k] = b[k] === undefined ? 0 : b[k];
+    const err = BACCARAT.betError(bets, BC_RULES);
+    if (err) refuse('bad_bet', err);
+    const limit = limitOf(a);
+    if (Math.max(...Object.values(bets)) > limit) overLimit(a, limit, 'per bet');
+    const stake = Object.values(bets).reduce((x, y) => x + y, 0);
+    if (a.chips < stake) refuse('not_enough_chips', 'Not enough chips.');
+    turn.ref = `bc:${ts.n + 1}`;
+    const hand = BACCARAT.deal(BC_RULES, randInt || BJ.cryptoRandInt);
+    const res = BACCARAT.settle(bets, hand, BC_RULES);
+    if (res.stake !== stake) throw new Error('bc: stake does not match');
+    a.rows.push({ account: 'chips', amount: -stake, kind: 'bet', table_id: 'bc', ref: turn.ref });
+    a.chips -= stake;
+    if (res.returned > 0) {
+      a.rows.push({ account: 'chips', amount: res.returned, kind: 'payout', table_id: 'bc', ref: turn.ref });
+      a.chips += res.returned;
+    }
+    ts.last = { bets, player: hand.player, banker: hand.banker, result: res };
+    ts.road = [...(ts.road || []), res.winner[0] + (res.playerPair ? 'p' : '') + (res.bankerPair ? 'b' : '')].slice(-BC_ROAD);
+    ts.n++;
+    after(turn, BACCARAT.facts(res, BC_RULES.bets.player.min));
+  }
+
   /* -------------------------------------------------------- tournaments -- */
 
   // A player's entry for one week lives in ONE table state, 'tn_<week>':
@@ -712,6 +750,7 @@
    *   { op: 'act',  table, seq, action: 'hit'|'stand'|'double'|'split'|'insure'|'decline' }
    *   { op: 'deal', table: 'tcp', seq, bets: { ante, pp, scb } }
    *   { op: 'act',  table: 'tcp', seq, action: 'play'|'fold' }
+   *   { op: 'deal', table: 'bc', seq, bets: { player, banker, tie, playerPair, bankerPair } }   (one whole hand)
    *   { op: 'deal', table: 'vp', seq, bet: { machine, coins, denom } }   (then act with held: [5 booleans])
    *   { op: 'deal', table: 'slot_<machine>', seq, level }   (one spin; during free spins level is ignored)
    *   { op: 'deal', table: 'rl_american'|'rl_european', seq, bets: { betId: chips } }   (one roulette spin)
@@ -793,6 +832,9 @@
           } else if (t === 'pg') {
             if (req.op === 'deal') pgDeal(turn, req, randInt);
             else pgAct(turn, req);
+          } else if (t === 'bc') {
+            if (req.op !== 'deal') refuse('bad_request', 'Baccarat only deals.');
+            bcDeal(turn, req, randInt);
           } else if (t === 'vp') {
             if (req.op === 'deal') vpDeal(turn, req, randInt);
             else vpAct(turn, req);

@@ -30,6 +30,9 @@ which means you can verify it exactly rather than estimate it.
 | `test-paigow.js` | Joker rules, evaluator cross-checks, house way on 1M hands, settlement, simulated ante edge, real page accounting. |
 | `video-poker-core.js` | Video poker: hand categories, paytables, deal/draw/settle, and the exact best-hold math. Loaded by the game, the harnesses and the server. |
 | `enumerate-video-poker.js` | Perfect-play returns from every one of the 2,598,960 deals and all 32 holds of each; checked against published figures. |
+| `baccarat-core.js` | Baccarat (punto banco): the shoe, the drawing rules, settlement. Loaded by the game, the harnesses and the server. |
+| `enumerate-baccarat.js` | Every card sequence of the 8-deck shoe through the game's own play() and settle(); checked against published figures. |
+| `test-baccarat.js` | Tableau vs an independent chart, stacked shoes, settlement, 2M simulated hands vs exact, real page accounting. |
 | `test-video-poker.js` | Evaluator vs a plain one on every hand, brute-force holds vs the enumerator, simulated perfect play, real page accounting. |
 
 ## Running it
@@ -87,6 +90,20 @@ match the textbook seven-card table exactly (e.g. 4,324 royal flushes,
 | Ante (5% commission, house way vs house way) | 2.68% | 200M simulated rounds: 2.6848% +/- 0.0053% |
 | Seven-Card Bonus | 7.2688% | exact |
 | Pai Gow Hedge | 6.3842% | exact |
+
+## Baccarat: verified numbers
+
+`enumerate-baccarat.js` walks every card sequence an 8-deck shoe can deal
+(1,659,001 distinct hands by rank) through `baccarat-core.js`'s own `play()`
+and `settle()`, and matches the published figures to four decimals: Banker
+wins 45.8597%, Player 44.6247%, Tie 9.5156%.
+
+| Bet | Pays | House edge (exact) |
+|---|---|---|
+| Banker | 19 to 20 | 1.0579% |
+| Player | 1 to 1 | 1.2351% |
+| Tie | 8 to 1 | 14.3596% |
+| Player Pair / Banker Pair | 11 to 1 | 10.3614% |
 
 ## Video poker: verified numbers
 
@@ -260,6 +277,12 @@ through saving (the vault), not handouts. Never through odds.
       reel strips, free spins, online and offline.
 - [x] Linked progressive jackpots (Mini/Minor must-hit-by with published
       SHA-256 commitments, Major/Grand mystery), big-hit popups, sound.
+
+### Baccarat (done)
+
+Punto banco, 8-deck shoe reshuffled every hand, Player / Banker / Tie and
+both pair bets, a bead-plate scoreboard. In the high limit salon on the map.
+Online and offline; star events too.
 
 ### Video poker (done)
 

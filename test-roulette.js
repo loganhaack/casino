@@ -145,7 +145,7 @@ function loadPage(storage) {
     document: { getElementById: id => { if (!els.has(id)) els.set(id, makeEl(id)); return els.get(id); },
       querySelectorAll: () => [], querySelector: () => null, createElement: () => makeEl('tmp'), addEventListener: () => {}, body: makeEl('body') },
     BJ: require('./blackjack-core.js'), ECON: require('./economy.js'), TABLE_RULES: require('./tables.js'), TCP: require('./tcp-core.js'),
-    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: R, PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'),
+    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: R, PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'), BACCARAT: require('./baccarat-core.js'),
   };
   sandbox.globalThis = sandbox; sandbox.window = sandbox;
   vm.createContext(sandbox);

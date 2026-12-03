@@ -100,7 +100,7 @@ function loadPage(net, storage) {
       addEventListener: () => {}, body: makeEl('body'),
     },
     BJ, ECON: require('./economy.js'), TABLE_RULES: require('./tables.js'), TCP: require('./tcp-core.js'),
-    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'),
+    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'), BACCARAT: require('./baccarat-core.js'),
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
@@ -109,7 +109,7 @@ function loadPage(net, storage) {
 ;globalThis.__h = { el: (id) => document.getElementById(id), getS: () => S, getON: () => ON, online, TS, bankroll, showGame, bjDeal, bjAct, onToggle, onRescue,
   acctSignOut, econClaimQuest, econClaimAll, econVault, econBuy, econEquip, econSpinClick, econUnclaimed, E,
   TCPS, onTcpDeal, onTcpAct, deal, resolve, getPhase: () => phase, PGS, pgDeal, pgSet, setPgLow: (l) => { pgLow = l; },
-  VPS, vpDeal, vpDraw, setVpHeld: (h) => { vpHeld = h; },
+  VPS, vpDeal, vpDraw, setVpHeld: (h) => { vpHeld = h; }, BCS, bcDeal,
   SLS, slotST, slotPick, onSlotSpin, slotSpin, setAnimUntil: (v) => { animUntil = v; },
   getLB: () => LB, lbLoad, lbCard, RLS, onRlSpin, rlSpin,
   tnSet, tnOn, G, tnLoadBoard, tnClaim, getTNB: () => TNB, tnRender,
@@ -356,6 +356,43 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     ok(!P2.H.getON().pg.round && net.store.wallets.get(USER).chips === net.store.ledgerSum(USER), 'setting after reload settles; ledger identity');
     P = P2;
     report(`${N} online Pai Gow hands: page and server agree every hand, dealer never in the page early; reload resumes`, f);
+  }
+
+  console.log('\nbaccarat online');
+  {
+    const f = fail, rnd = mulberry32(29), N = Math.max(300, ROUNDS >> 2);
+    const S0 = P.H.getS().chips, L0 = JSON.stringify(P.H.getS().econ.ledger);
+    P.H.showGame('bc');
+    const T = P.H.BCS();
+    ok(T === P.H.getON().bc, 'baccarat uses the online state');
+    for (let i = 0; i < N; i++) {
+      const w = net.store.wallets.get(USER);
+      if (w.chips < 600) {
+        await net.store.commit(USER, w.version, { chips: w.chips + 2000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 2000, kind: 'quests' }] });
+        P.H.getON().wallet.chips = net.store.wallets.get(USER).chips;
+      }
+      T.bets = { player: 0, banker: 0, tie: rnd() < 0.3 ? 5 : 0, playerPair: rnd() < 0.2 ? 5 : 0, bankerPair: 0 };
+      T.bets[rnd() < 0.5 ? 'player' : 'banker'] = 20;
+      const before = net.store.wallets.get(USER).chips, rows0 = net.store.ledger.length, h0 = T.stats.hands;
+      await P.H.bcDeal();
+      const last = P.H.getON().bc.last, after = net.store.wallets.get(USER).chips;
+      ok(last && T.stats.hands === h0 + 1, 'one hand dealt and shown');
+      if (!last) break;
+      const extra = net.store.ledger.slice(rows0).filter(x => x.account === 'chips' && x.kind !== 'bet' && x.kind !== 'payout').reduce((a, x) => a + x.amount, 0);
+      ok(after - before === last.result.net + extra, `server moved ${after - before}, page shows net ${last.result.net} + grants ${extra}`);
+      ok(P.H.bankroll() === after && after === net.store.ledgerSum(USER), 'page bankroll == server == ledger');
+      ok(P.H.getS().chips === S0, 'browser chips untouched');
+    }
+    ok(T.stats.hands === N, `page stats counted ${T.stats.hands} of ${N} hands`);
+    ok(T.road.length === Math.min(N, 72), 'the scoreboard comes from the server');
+    ok(JSON.stringify(P.H.getS().econ.ledger) === L0, 'browser ledger untouched');
+    const road = JSON.stringify(T.road);
+    const P2 = loadPage(net, storage);
+    await booted(P2);
+    P2.H.showGame('bc');
+    ok(JSON.stringify(P2.H.BCS().road) === road, 'a reload shows the same scoreboard, from the server');
+    P = P2;
+    report(`${N} online baccarat hands: page and server agree every hand; scoreboard from the server survives a reload`, f);
   }
 
   console.log('\nvideo poker online');

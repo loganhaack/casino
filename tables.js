@@ -161,6 +161,23 @@
     // Max-coin returns match the published 97.2984% / 98.0147% / 97.8729%.
     videoPokerEdge: { jacks: [0.0393645, 0.0270157], bonus: [0.0322053, 0.0198531], ddb: [0.0335907, 0.0212706] },
 
+    // Baccarat (punto banco), played by baccarat-core.js. pays: [to win, per] (19:20 = 0.95 to 1).
+    // Change any of these and re-run
+    //   node enumerate-baccarat.js && node test-baccarat.js
+    // and update the edges below.
+    baccarat: {
+      decks: 8,
+      bets: {
+        player:     { name: 'Player',      min: 10, step: 5,  pays: [1, 1] },
+        banker:     { name: 'Banker',      min: 20, step: 20, pays: [19, 20] },   // 5% commission, whole chips
+        tie:        { name: 'Tie',         min: 5,  step: 5,  pays: [8, 1] },
+        playerPair: { name: 'Player Pair', min: 5,  step: 5,  pays: [11, 1] },
+        bankerPair: { name: 'Banker Pair', min: 5,  step: 5,  pays: [11, 1] },
+      },
+    },
+    // Exact, from enumerate-baccarat.js (every card sequence of the 8-deck shoe).
+    baccaratEdge: { player: 0.0123508, banker: 0.0105791, tie: 0.1435963, playerPair: 0.1036145, bankerPair: 0.1036145 },
+
     // Opening balance: offline (a new save) and online (a new server wallet).
     startingChips: 1000,
   };

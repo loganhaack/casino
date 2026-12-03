@@ -611,6 +611,7 @@
       tcp:      { name: 'Three Card Poker', minutes: 60, tiers: [2, 4, 15] },
       pg:       { name: 'Pai Gow',          minutes: 60, tiers: [1.9, 4, 20] },
       vp:       { name: 'Video Poker',      minutes: 30, tiers: [3, 8, 25] },
+      bc:       { name: 'Baccarat',         minutes: 60, tiers: [1.9, 5, 12] },
     },
   };
   STARS.GAME_IDS = Object.keys(STARS.games);

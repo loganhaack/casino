@@ -30,6 +30,7 @@ const PLAY = require('./supabase/functions/play/logic.js');
 const TCP = require('./tcp-core.js');
 const PAIGOW = require('./paigow-core.js');
 const VPOKER = require('./video-poker-core.js');
+const BACCARAT = require('./baccarat-core.js');
 const SLOTS = require('./slots-core.js');
 const JACKPOT = require('./jackpot.js');
 const ROULETTE = require('./roulette-core.js');
@@ -850,6 +851,88 @@ async function main() {
     ok(lv1.every((x, i) => x === direct[i]), 'server hands identical to PAIGOW.dealHand + settle driven directly');
     ok(lv1.every((x, i) => x === diamond[i]), 'Lv1 with 1,000 and Diamond with 200,000 got different hands');
     report('200 hands: same cards and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
+  }
+
+  section('baccarat');
+  {
+    const f = fail, st = memStore();
+    await PLAY.handle(st, 'u', { op: 'state' });
+    const deal = (bets, o) => PLAY.handle(st, 'u', Object.assign({ op: 'deal', table: 'bc', seq: 0, bets }, o || {}));
+    const cases = [
+      [{ player: 5 }, 'bad_bet'], [{ banker: 30 }, 'bad_bet'], [{ player: 10, banker: 20 }, 'bad_bet'], [{}, 'bad_bet'],
+      [{ tie: 3 }, 'bad_bet'], [{ player: '10' }, 'bad_bet'], [{ player: 10, side: 5 }, 'bad_request'], [[10], 'bad_request'], [null, 'bad_request'],
+      [{ player: 600 }, 'over_limit'], [{ player: 500, tie: 500, playerPair: 100 }, 'not_enough_chips'],
+    ];
+    for (const [b, code] of cases) {
+      const r = await deal(b);
+      ok(!r.ok && r.error === code, `bc deal ${JSON.stringify(b)} should be ${code}, got ${r.error}`);
+    }
+    ok((await PLAY.handle(st, 'u', { op: 'act', table: 'bc', seq: 0 })).error === 'bad_request', 'no act at baccarat');
+    ok(st.ledger.length === 1 && st.wallets.get('u').chips === 1000, 'refused requests wrote nothing');
+    const r = await deal({ banker: 100, tie: 10 });
+    ok(r.ok && r.view.last && r.view.road.length === 1 && r.view.last.player.length >= 2, 'one request deals and settles a hand');
+    ok(st.wallets.get('u').chips === 1000 + r.view.last.result.net && st.wallets.get('u').chips === st.ledgerSum('u'), 'paid through the ledger');
+    ok((await deal({ banker: 100 })).error === 'stale', 'a stale seq is refused');
+    report('validation, one side only, table limit, one request per hand', f);
+  }
+  {
+    const f = fail, st = memStore(), rnd = mulberry32(41), randInt = seededInt(6161);
+    const N = Math.max(3000, ROUNDS), R = TABLE_RULES.baccarat;
+    let seq = 0, net = 0;
+    await PLAY.handle(st, 'p', { op: 'state' });
+    for (let i = 0; i < N; i++) {
+      const w = st.wallets.get('p');
+      if (w.chips < 600) await st.commit('p', w.version, { chips: w.chips + 5000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 5000, kind: 'quests' }] });
+      const bets = {};
+      bets[rnd() < 0.5 ? 'player' : 'banker'] = rnd() < 0.5 ? 20 : 100;
+      if (rnd() < 0.3) bets.tie = 5;
+      if (rnd() < 0.2) bets.playerPair = 5;
+      if (rnd() < 0.2) bets.bankerPair = 10;
+      const r = await PLAY.handle(st, 'p', { op: 'deal', table: 'bc', seq, bets }, { randInt });
+      if (!r.ok) { ok(false, 'bc deal refused: ' + r.message); break; }
+      seq = r.view.seq;
+      const L = r.view.last, hand = { player: L.player, banker: L.banker, p: BACCARAT.total(L.player), b: BACCARAT.total(L.banker) };
+      hand.winner = hand.p > hand.b ? 'player' : hand.b > hand.p ? 'banker' : 'tie';
+      const again = BACCARAT.settle(L.bets, Object.assign(hand, { natural: L.result.natural }), R);
+      ok(JSON.stringify(again) === JSON.stringify(L.result), 'server result == BACCARAT.settle on the same cards');
+      net += L.result.net;
+      const wc = st.wallets.get('p').chips;
+      ok(wc === st.ledgerSum('p'), 'chips == sum(ledger)');
+      const grants = st.ledger.filter(x => x.user === 'p' && x.account === 'chips' && !['opening', 'bet', 'payout'].includes(x.kind)).reduce((a, x) => a + x.amount, 0);
+      ok(wc === TABLE_RULES.startingChips + grants + net, 'chips == opening + grants + game net');
+      if (fail - f > 20) break;
+    }
+    const games = st.ledger.filter(x => x.user === 'p' && x.table_id === 'bc' && (x.kind === 'bet' || x.kind === 'payout')).reduce((a, x) => a + x.amount, 0);
+    ok(games === net, 'bc bet + payout rows == sum of hand nets');
+    report(`fuzz: ${N} hands, ledger identity every request, result == BACCARAT.settle`, f);
+  }
+  {
+    const f = fail, R = TABLE_RULES.baccarat;
+    async function serverHands(xp, chips) {
+      const st = memStore();
+      await PLAY.handle(st, 'u', { op: 'state' });
+      const w = st.wallets.get('u');
+      await st.commit('u', w.version, { chips, vault: 0, econ: Object.assign(w.econ, { xp }), ledger: chips !== w.chips ? [{ account: 'chips', amount: chips - w.chips, kind: 'quests' }] : [] });
+      const ri = seededInt(8181), out = [];
+      let seq = 0;
+      for (let i = 0; i < 300; i++) {
+        const r = await PLAY.handle(st, 'u', { op: 'deal', table: 'bc', seq, bets: { banker: 20, playerPair: 5 } }, { randInt: ri });
+        seq = r.view.seq;
+        out.push(JSON.stringify([r.view.last.player, r.view.last.banker, r.view.last.result.net]));
+        const w2 = st.wallets.get('u');
+        if (w2.chips < 200) await st.commit('u', w2.version, { chips: w2.chips + 1000, vault: 0, econ: w2.econ, ledger: [{ account: 'chips', amount: 1000, kind: 'quests' }] });
+      }
+      return out;
+    }
+    const ri = seededInt(8181), direct = [];
+    for (let i = 0; i < 300; i++) {
+      const h = BACCARAT.deal(R, ri);
+      direct.push(JSON.stringify([h.player, h.banker, BACCARAT.settle({ banker: 20, playerPair: 5 }, h, R).net]));
+    }
+    const lv1 = await serverHands(0, 1000), diamond = await serverHands(500000, 200000);
+    ok(lv1.every((x, i) => x === direct[i]), 'server hands identical to BACCARAT.deal + settle driven directly');
+    ok(lv1.every((x, i) => x === diamond[i]), 'Lv1 with 1,000 and Diamond with 200,000 got different hands');
+    report('300 hands: same cards and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
   }
 
   section('video poker');

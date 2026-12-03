@@ -7,7 +7,7 @@ Context for Claude Code working in this repo.
 A play-chip casino game (no real money, ever) built so that its odds are
 verifiable rather than trusted. Three Card Poker, Blackjack (with 21+3 and
 Perfect Pairs side bets), Free Bet Blackjack (with Pot of Gold), Pai Gow Poker,
-video poker (three machines), roulette, four slot machines, the
+video poker (three machines), baccarat, roulette, four slot machines, the
 economy (`economy.js`) and Supabase accounts with server-side play are done.
 
 The origin of the project: social casino apps are unregulated and have every
@@ -30,8 +30,10 @@ node test-roulette.js          # layout + exact odds, settle vs brute force, uni
 node enumerate-paigow.js       # every 7-card hand (52-card textbook check, then 154M joker-deck hands), side-bet edges exact, ~10s
 node test-paigow.js [rounds]   # joker rules, evaluator cross-checks, house way, settle, simulated ante edge, page accounting, ~2min
 node enumerate-video-poker.js  # perfect-play return of every machine, all 2,598,960 deals x 32 holds, ~25s; fails if videoPokerEdge drifts
+node enumerate-baccarat.js     # every card sequence of the 8-deck shoe through play()/settle(), published figures, ~4s; fails if baccaratEdge drifts
+node test-baccarat.js [n]      # tableau vs an independent chart, settle, 2M simulated hands vs exact, page accounting, ~1.5min
 node test-video-poker.js [n]   # evaluator vs plain one, brute-force holds vs enumerator, simulated perfect play, page accounting, ~2.5min
-node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/video-poker-core/tables/economy into supabase/functions/_shared/
+node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/video-poker-core/baccarat-core/tables/economy into supabase/functions/_shared/
 node sync-shared.js --check    # fails if the server's copies drift from the root files
 node test-server.js            # online table server vs in-memory commit_turn: ledger, no leaks, same game, ~30s
 node test-online-page.js       # real page code playing online against the real server logic, ~10s
@@ -248,7 +250,7 @@ weekly event calendar, daily quests, and the cosmetics shop.
   then explicit column grants and policies. Verify from outside with the
   publishable key that anonymous reads/writes get `42501`.
 - Edge Functions load `supabase/functions/_shared/` copies of
-  `blackjack-core.js`, `tcp-core.js`, `slots-core.js`, `jackpot.js`, `roulette-core.js`, `paigow-core.js`, `video-poker-core.js`, `tables.js` and `economy.js`. Those are byte-identical
+  `blackjack-core.js`, `tcp-core.js`, `slots-core.js`, `jackpot.js`, `roulette-core.js`, `paigow-core.js`, `video-poker-core.js`, `baccarat-core.js`, `tables.js` and `economy.js`. Those are byte-identical
   copies made by `sync-shared.js`; never edit them. Edit the root file, re-sync,
   and run `--check` before any deploy (the eval3() drift rule, server edition).
 - **Online server** is the `play` Edge Function. `logic.js` is all of its
@@ -272,7 +274,7 @@ weekly event calendar, daily quests, and the cosmetics shop.
   the dealer's three cards are null in the page until the hand is over. An
   Online/Offline button under the chips switches. Display stats/bets persist
   under `casino.online.v1`.
-- Online: every game (Blackjack, Free Bet, Three Card Poker, Pai Gow, video poker, slots, roulette), weekly tournaments, XP (incl.
+- Online: every game (Blackjack, Free Bet, Three Card Poker, Pai Gow, video poker, baccarat, slots, roulette), weekly tournaments, XP (incl.
   Double XP), quests + claiming, event promos, both wheels, vault + interest,
   shop + equip. Every server request first catches the day up
   (`ensureQuests`, `accrueVault`).
@@ -398,6 +400,28 @@ that spirit but with our own names and paytables, not the app's.
   (animation gate only in the click handlers), `pgLow` is UI only. Online
   table `pg`: deal, then act `{ high, low }`; the server checks they are
   exactly the dealt cards and a legal split; dealer cards null until settled.
+
+## Baccarat
+
+`baccarat-core.js` (`BACCARAT`): `pointOf`, `playerDraws`, `bankerDraws`
+(the tableau), `play(draw)`, `shoe(decks, randInt)` (a fresh shoe per hand:
+each card uniform over what's left, like the CSM), `deal`, `betError`,
+`settle()` (the only pay), `enumerate(decks, visit)` (exact: replays
+`play()` on rank prefixes, extending by every rank when it asks for one
+more card). Rules in `tables.js` (`TABLE_RULES.baccarat`), edges in
+`baccaratEdge`.
+
+- Owner approved baccarat (2026-12-02). Standard punto banco: Banker pays
+  19:20 in steps of 20 (whole chips; `checkRules` refuses a step that
+  isn't), Tie 8:1, pairs 11:1. Player and Banker can't both be bet.
+  The enumerator matches the published 8-deck probabilities and edges.
+- No decisions, so online is ONE request (`deal`, table `bc`) that deals
+  and settles, like roulette; nothing is hidden. The table keeps `road`
+  (last 72 results: winner letter + 'p'/'b' for pairs) for the bead-plate
+  scoreboard. The page says it's history, not a prediction.
+- Page: `BCS()`, `bcDeal()` (animation gate in the click handler),
+  `bcSettled()` deals the cards out P, B, P, B, then third cards. No round
+  is ever open, so nothing is "in play".
 
 ## Video poker
 
@@ -531,7 +555,7 @@ per game with their own limits and rules (done: see "The floor" under Blackjack 
 sound (done: the Home tab, see Sound and celebrations); shared online tables (next). Full notes in the README roadmap. Dealer tipping
 was considered and dropped by the owner.
 
-Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), more slot machines, baccarat, craps, a vector-art
+Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), more slot machines, craps, a vector-art
 visual overhaul, then shared tables.
 Friend lists: still undecided.
 
