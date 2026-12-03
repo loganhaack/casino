@@ -395,6 +395,31 @@
   .pg-tag:empty { display: none; }
   .pg-tag { font: 700 10px var(--mono); padding: 1px 5px; border-radius: 4px; margin-left: 4px; text-transform: none; letter-spacing: 0; }
   .pg-tag.win { background: rgba(111,208,140,.2); color: #6fd08c; } .pg-tag.lost { background: rgba(240,122,106,.18); color: #f07a6a; }
+  /* ---------- video poker: a machine, not a felt ---------- */
+  .vp-felt { background: linear-gradient(180deg, #232733 0%, #14161d 100%); border-color: #3b3f4b; }
+  .vp-machines { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .vp-machines button { font-size: 13px; padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,.06); color: var(--text-dim);
+    border: 1px solid rgba(255,255,255,.12); }
+  .vp-machines button.on { background: #ffd84a; color: #1a1400; border-color: #ffd84a; }
+  .vp-screen { background: radial-gradient(ellipse at 50% 20%, #1c3aa8 0%, #0b1a63 75%); border: 3px solid #0a0f2a; border-radius: 10px;
+    padding: 10px 12px 8px; box-shadow: inset 0 0 24px rgba(0,0,0,.55), 0 0 0 2px #4a5060; }
+  .vp-pay { width: 100%; border-collapse: collapse; font: 700 13px var(--mono); color: #ffd84a; text-transform: uppercase; }
+  .vp-pay td { padding: 1px 8px; text-align: right; }
+  .vp-pay td:first-child { text-align: left; }
+  .vp-pay td.col { background: rgba(214,40,40,.55); color: #fff; }
+  .vp-pay tr.hit td { background: #ffd84a; color: #0b1a63; }
+  .vp-pay tr.hit td.col { background: #fff; }
+  .vp-cards { display: flex; gap: 10px; justify-content: center; margin: 14px 0 4px; min-height: 130px; }
+  .vp-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .vp-slot.can { cursor: pointer; }
+  .vp-held { font: 800 13px var(--mono); letter-spacing: .14em; color: #ffd84a; height: 18px; visibility: hidden; }
+  .vp-slot.on .vp-held { visibility: visible; }
+  .vp-slot.on .card { box-shadow: 0 0 0 3px #ffd84a, 0 3px 8px rgba(0,0,0,.4); }
+  .vp-slot.can:focus-visible { outline: 2px solid #ffd84a; outline-offset: 2px; border-radius: 8px; }
+  .vp-status { display: flex; justify-content: space-between; gap: 10px; font: 700 14px var(--mono); color: #ffd84a; text-transform: uppercase; }
+  .vp-controls { align-items: center; margin-top: 12px; }
+  .vp-denom { font-size: 13px; color: var(--text-dim); display: inline-flex; gap: 6px; align-items: center; }
+  .vp-denom select { background: #10131a; color: var(--text); border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 5px 6px; }
   .pg-rules p { font-size: 13px; color: var(--text-dim); margin: 0 0 10px; }
   .pg-rules table { font-size: 13px; }
   .pg-hw { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-dim); display: grid; gap: 4px; }
@@ -559,6 +584,11 @@
     .fl-card2 { flex-wrap: wrap; }
     .st-row { grid-template-columns: 1fr 1fr; }
     .starbar { font-size: 12px; }
+    .vp-pay { font-size: 10px; } .vp-pay td { padding: 0 3px; }
+    .vp-screen { padding: 6px 6px 4px; }
+    .vp-cards { gap: 5px; min-height: 104px; margin-top: 8px; }
+    .vp-status { font-size: 11px; }
+    .vp-machines button { font-size: 12px; padding: 5px 8px; }
     .rank { flex: 1; min-width: 0; }
     .eventbar { margin: 0 0 8px; padding: 6px 10px; font-size: 12px; }
 
@@ -882,6 +912,7 @@
       <button data-game="tcp"><span class="long">Three Card Poker</span><span class="short">Poker</span></button>
       <button data-game="bj">Blackjack</button>
       <button data-game="pg">Pai Gow</button>
+      <button data-game="vp"><span class="long">Video Poker</span><span class="short">V. Poker</span></button>
       <button data-game="fb">Free Bet</button>
       <button data-game="roulette">Roulette</button>
       <button data-game="slots">Slots</button>
@@ -1318,6 +1349,32 @@
   <div class="panel" style="margin-top:14px"><h3>Rules, paytables and the house way</h3><div id="pgRules" class="pg-rules"></div></div>
   </section>
 
+  <!-- ===================== VIDEO POKER ===================== -->
+  <section id="game-vp" hidden>
+  <div class="felt vp-felt">
+    <div class="vp-machines" id="vpMachines"></div>
+    <div class="vp-screen">
+      <table class="vp-pay" id="vpPay"></table>
+      <div class="vp-cards" id="vpCards"></div>
+      <div class="vp-status"><span id="vpWinTxt"></span><span id="vpBetTxt"></span></div>
+    </div>
+    <div class="actions vp-controls">
+      <label class="vp-denom">Coin <select id="vpDenom"></select></label>
+      <button id="vpBetOne" class="ghost">Bet one</button>
+      <button id="vpBetMax" class="ghost">Bet max</button>
+      <button id="vpHint" class="ghost" hidden>Best hold</button>
+      <button id="vpDeal">Deal</button>
+    </div>
+    <div class="msg" id="vpMsg">Pick a machine and a coin size, then deal.</div>
+    <div class="hint" id="vpHintTxt">Tap a card (or press 1-5) to hold it.</div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>Session &mdash; observed vs. exact</h3><table id="vpStats"></table></div>
+    <div class="panel"><h3>Hand log</h3><div class="log" id="vpLog"></div></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>Rules and returns</h3><div id="vpRules" class="pg-rules"></div></div>
+  </section>
+
   <footer>
     Shuffle: Fisher&ndash;Yates over <code>crypto.getRandomValues</code>, rejection-sampled.
     Blackjack keys: <kbd>H</kbd>it <kbd>S</kbd>tand <kbd>D</kbd>ouble s<kbd>P</kbd>lit <kbd>Enter</kbd> deal.
@@ -1394,6 +1451,8 @@
 <!-- Roulette: wheels, every legal bet, spin and settle (one copy, shared with the tests and the server). -->
 <script src="roulette-core.js"></script>
 <script src="paigow-core.js"></script>
+<!-- Video poker: deal, draw, paytables' categories, and the exact best-hold math (shared with the tests and the server). -->
+<script src="video-poker-core.js"></script>
 <!-- Sound effects, synthesized (no files). Presentation only. -->
 <script src="sound.js"></script>
 <!-- Economy (ranks, wheels, quests, events, shop). Grants chips only; never
@@ -1512,6 +1571,7 @@ const blankState = () => ({
   bjhi: blankBj(),               // high limit (double deck)
   fb: blankBj(),                 // Free Bet blackjack table (same shape)
   pg: blankPg(),                 // Pai Gow: bets, the hand being set (persisted), stats
+  vp: blankVp(),                 // video poker: machine, coins, the hand being held (persisted), stats
   bjSeat: 'bj',                  // the blackjack table the Blackjack tab returns to
   econ: blankEcon(),
 });
@@ -1556,14 +1616,14 @@ function blankBj() {
 
 /** Sum of every game's tracked net result. */
 function gameNets(s) {
-  return s.stats.net + BJ_IDS.reduce((n, t) => n + s[t].stats.net, 0) + slotsNet(s) + s.rl.stats.net + (s.pg ? s.pg.stats.net : 0);
+  return s.stats.net + BJ_IDS.reduce((n, t) => n + s[t].stats.net, 0) + slotsNet(s) + s.rl.stats.net + (s.pg ? s.pg.stats.net : 0) + (s.vp ? s.vp.stats.net : 0);
 }
 
 /** Chips already taken from the bankroll for rounds that haven't settled. */
 function chipsInPlay(s) {
   return (s.tcpRound ? s.tcpRound.stake : 0) +
          BJ_IDS.reduce((n, t) => n + (s[t].round ? s[t].round.wagered : 0), 0) +
-         (s.pg && s.pg.round ? s.pg.round.stake : 0);
+         (s.pg && s.pg.round ? s.pg.round.stake : 0) + (s.vp && s.vp.round ? s.vp.round.stake : 0);
 }
 
 /**
@@ -1600,6 +1660,9 @@ function load() {
       s.slots = mergeSlots(parsed.slots);
       s.pg = Object.assign(blankPg(), parsed.pg || {});
       s.pg.stats = Object.assign(blankPg().stats, (parsed.pg || {}).stats || {});
+      s.vp = Object.assign(blankVp(), parsed.vp || {});
+      s.vp.stats = Object.assign(blankVp().stats, (parsed.vp || {}).stats || {});
+      if (!TABLE_RULES.videoPoker.machines[s.vp.machine]) s.vp.machine = blankVp().machine;
       s.rl = Object.assign(blankRl(), parsed.rl || {});
       s.rl.stats = Object.assign(blankRl().stats, (parsed.rl || {}).stats || {});
       const e = blankEcon();
@@ -2776,12 +2839,14 @@ function bjRenderFloor() {
 }
 
 function showGame(g) {
-  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney', 'pg'].includes(g) ? g : 'tcp';
+  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney', 'pg', 'vp'].includes(g) ? g : 'tcp';
   const isBj = !!BJ_TABLES[S.game];
   $('game-bj').hidden = !isBj;
   $('game-tcp').hidden = S.game !== 'tcp';
   $('game-pg').hidden = S.game !== 'pg';
   if (S.game === 'pg' && !animBusy()) pgRestore(online() && pgRound() ? 'Your hand, as the server has it.' : '');
+  $('game-vp').hidden = S.game !== 'vp';
+  if (S.game === 'vp' && !animBusy()) vpRestore(online() && vpRound() ? 'Your hand, as the server has it.' : '');
   $('game-rewards').hidden = S.game !== 'rewards';
   $('game-slots').hidden = S.game !== 'slots';
   if (S.game === 'slots') slotRender();
@@ -2797,7 +2862,7 @@ function showGame(g) {
   starBar();
   if (STAR_GAME_OF(S.game) && online()) starsLoad(false);
   if (typeof SFX === 'object' && SFX.ambient) {   // the floor's background sound follows you between areas
-    SFX.ambient(S.game === 'slots' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'roulette' ? 'pit' : 'floor');
+    SFX.ambient(S.game === 'slots' || S.game === 'vp' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'roulette' ? 'pit' : 'floor');
   }
   const navOn = isBj && FLOOR[S.game].game === 'bj' ? 'bj' : S.game;   // every blackjack table lights "Blackjack"
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.game === navOn));
@@ -2985,7 +3050,14 @@ const LOBBY = [
         head: `${slotKindLabel(m)} &middot; wins 1 spin in ${(1 / p.hit).toFixed(1)}${p.sd > 8 ? ' &middot; very volatile' : ''}`,
         edge: `${(100 * p.rtp).toFixed(2)}% return, exact`,
         tag: lobbySlot(k).free ? 'FREE SPINS' : '', here: SLS().machine === k };
-    }) },
+    }).concat([(() => {
+      const vr = TABLE_RULES.videoPoker, ids = Object.keys(vr.machines), E = TABLE_RULES.videoPokerEdge;
+      const best = Math.min(...ids.map(id => E[id][1])), worst = Math.max(...ids.map(id => E[id][1]));
+      return { key: 'vp', name: 'Video poker', room: 'Slot floor', lim: `from ${vr.denoms[0]} a coin, 1-${vr.coinsMax} coins`,
+        head: ids.map(id => vr.machines[id].short).join(' &middot; ') + ' &middot; Best hold hint',
+        edge: `${(100 * (1 - worst)).toFixed(2)}-${(100 * (1 - best)).toFixed(2)}% return with perfect play at max coins, exact`,
+        tag: (online() ? (G().vp || {}) : S.vp).round ? 'HAND IN PLAY' : '' };
+    })()]) },
 ];
 
 /* The floor map: the lobby drawn as a casino floor plan (SVG). Each table,
@@ -3003,12 +3075,12 @@ const FL_LAYOUT = {
     rooms: [{ key: 'go:rewards', x: 510, y: 510, w: 225, h: 190, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
             { key: 'go:tourney', x: 755, y: 510, w: 225, h: 190, label: 'Tournament room', sub: 'Star events + the weekly' }],
     at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [140, 580], 'rl:european': [370, 590] },
-    banks: { x: 545, y: 75, w: 400, dy: 110, cabs: 7 } },
-  tall: { w: 600, h: 1140,
+    banks: { x: 545, y: 72, w: 400, dy: 88, cabs: 7 } },
+  tall: { w: 600, h: 1200,
     zones: [{ x: 15, y: 15, w: 570, h: 250, label: 'Blackjack pit' }, { x: 15, y: 280, w: 570, h: 180, label: 'Main floor' },
-            { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true }, { x: 15, y: 680, w: 570, h: 310, label: 'Slot floor' }],
-    rooms: [{ key: 'go:rewards', x: 15, y: 1005, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
-            { key: 'go:tourney', x: 308, y: 1005, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
+            { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true }, { x: 15, y: 680, w: 570, h: 370, label: 'Slot floor' }],
+    rooms: [{ key: 'go:rewards', x: 15, y: 1065, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
+            { key: 'go:tourney', x: 308, y: 1065, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
     at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [160, 550], 'rl:european': [440, 560] },
     banks: { x: 45, y: 730, w: 510, dy: 64, cabs: 8 } },
 };
@@ -3066,6 +3138,23 @@ function flBank(t, x, y, w, cabs) {
   return s;
 }
 
+/** The video poker bank: cabinets with a blue screen, a paytable and a five-card hand. */
+function flVpBank(x, y, w, cabs) {
+  const cw = w / cabs;
+  let s = `<rect x="${x - 6}" y="${y - 6}" width="${w + 12}" height="58" rx="6" class="fl-bankbase fl-hl"/>`;
+  for (let i = 0; i < cabs; i++) {
+    const cx = x + i * cw + 3, sw = cw - 6;
+    s += `<rect x="${cx}" y="${y}" width="${sw}" height="46" rx="4" fill="#161a24" stroke="#ffd84a" stroke-opacity=".5"/>` +
+      `<rect x="${cx + 3}" y="${y + 4}" width="${sw - 6}" height="28" rx="2" fill="#13308f"/>`;
+    for (let r = 0; r < 3; r++) s += `<rect x="${cx + 6}" y="${y + 7 + r * 3}" width="${(sw - 12) * (0.9 - r * 0.15)}" height="1.4" fill="#ffd84a" opacity=".8"/>`;
+    const pw = (sw - 10) / 5;
+    for (let k = 0; k < 5; k++) s += `<rect x="${cx + 5 + k * pw + 0.5}" y="${y + 18}" width="${pw - 1}" height="11" rx="1" fill="#f4efe2"/>` +
+      `<rect x="${cx + 5 + k * pw + pw / 2 - 1.2}" y="${y + 21}" width="2.4" height="4" fill="${(i + k) % 3 ? '#1a1a1a' : '#c0392b'}"/>`;
+    s += `<rect x="${cx + 5}" y="${y + 35}" width="${sw - 10}" height="5" rx="2" fill="#ffd84a" opacity=".8"/>`;
+  }
+  return s;
+}
+
 function renderLobby() {
   SLOT_ART.install();
   const tiles = {};
@@ -3104,6 +3193,13 @@ function renderLobby() {
       flText(B.x + B.w * 0.62 + 16, y + 17, t.name, 'fl-lbl') + flText(B.x + B.w * 0.62 + 16, y + 34, t.lim, 'fl-sub') +
       (t.tag ? flTag(B.x + B.w * 0.62 + 50, y + 50, t.tag) : '') + '</g>';
   });
+  {
+    const t = tiles.vp, B = L.banks, y = B.y + SLOTS.MACHINE_IDS.length * B.dy;
+    if (t) svg += `<g class="fl-spot${flSel === 'vp' ? ' sel' : ''}" data-fl="vp" tabindex="0" role="button" aria-label="${t.name}: ${t.lim}">` +
+      flVpBank(B.x, y, B.w * 0.62, B.cabs - 2) +
+      flText(B.x + B.w * 0.62 + 16, y + 17, 'Video poker', 'fl-lbl') + flText(B.x + B.w * 0.62 + 16, y + 34, '3 machines', 'fl-sub') +
+      (t.tag ? flTag(B.x + B.w * 0.62 + 50, y + 50, t.tag) : '') + '</g>';
+  }
   for (const r of L.rooms) {
     svg += `<g class="fl-spot fl-room" data-fl="${r.key}" tabindex="0" role="button" aria-label="${r.label}: ${r.sub}">` +
       `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12" class="fl-roomr fl-hl"/>` +
@@ -3798,6 +3894,7 @@ function tnBlankSet() {
   const tb = blankState();
   g.tcp = { seq: 0, round: null, last: null, bets: tb.bets, stats: tb.stats, history: [] };
   g.pg = Object.assign(blankPg(), { seq: 0, last: null });
+  g.vp = Object.assign(blankVp(), { seq: 0, last: null });
   g.slots = mergeSlots(undefined);
   for (const id of SLOTS.MACHINE_IDS) { g.slots.m[id].free = null; g.slots.m[id].last = null; g.slots.m[id].seq = 0; }
   g.rl = Object.assign(blankRl(), { bets: {}, recent: [], seq: { american: 0, european: 0 } });
@@ -3815,6 +3912,7 @@ function tnLoad(entry) {
     for (const t of ONLINE_GAMES) onApply(t, v[t]);
     onTcpApply(v.tcp);
     onPgApply(v.pg);
+    onVpApply(v.vp);
     for (const id of SLOTS.MACHINE_IDS) onSlotApply(id, v['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) onRlApply(wid, v['rl_' + wid]);
   } finally { ON.tn.loading = false; }
@@ -3878,7 +3976,7 @@ function tnBootCheck() {
    =========================================================================== */
 
 const STB = { data: null, at: 0, loading: false, timer: 0 };
-const STAR_GAME_OF = (g) => (BJ_TABLES[g] ? FLOOR[g].game : { slots: 'slots', roulette: 'roulette', tcp: 'tcp', pg: 'pg' }[g] || null);
+const STAR_GAME_OF = (g) => (BJ_TABLES[g] ? FLOOR[g].game : { slots: 'slots', roulette: 'roulette', tcp: 'tcp', pg: 'pg', vp: 'vp' }[g] || null);
 const starLevelName = (id) => (ECON.STARS.levels.find(l => l.id === id) || {}).name || '';
 const starGameName = (g) => (ECON.STARS.games[g] || {}).name || g;
 const starIcons = (n) => '&#9733;'.repeat(Math.max(0, Math.min(3, n)));
@@ -3924,7 +4022,7 @@ function starsRender() {
   if (!el) return;
   const C = ECON.STARS;
   const intro = `<p class="sub" style="margin:0 0 10px">Every online round you play counts, automatically, for the star event of its game and stake ` +
-    `(${C.levels.map(l => `${l.name} ${l.min.toLocaleString()}+`).join(', ')} per round). Slots and roulette events last ${C.games.slots.minutes} minutes, ` +
+    `(${C.levels.map(l => `${l.name} ${l.min.toLocaleString()}+`).join(', ')} per round). Slots, roulette and video poker events last ${C.games.slots.minutes} minutes, ` +
     `the card tables ${C.games.bj.minutes}. A round earns 1-3 stars by its payout against its wager; when the event ends, a pot of ` +
     `${(C.rate / 100).toFixed(0)}% of everything wagered in it (added by the house, never taken from a bet) is split by stars and paid automatically. ` +
     `Same rules for everyone; the games' odds don't change.</p>`;
@@ -4688,10 +4786,11 @@ function onSave() {
   try {
     const tcp = { bets: ON.tcp.bets, stats: ON.tcp.stats, history: ON.tcp.history.slice(-200) };
     const pg = { bets: ON.pg.bets, stats: ON.pg.stats, history: ON.pg.history.slice(-200) };
+    const vp = { machine: ON.vp.machine, coins: ON.vp.coins, denom: ON.vp.denom, stats: ON.vp.stats, history: ON.vp.history.slice(-200) };
     const rl = { wheel: ON.rl.wheel, chip: ON.rl.chip, lastBets: ON.rl.lastBets, stats: ON.rl.stats, history: ON.rl.history.slice(-200) };
     const slots = { machine: ON.slots.machine, m: {} };
     for (const id of SLOTS.MACHINE_IDS) { const x = ON.slots.m[id]; slots.m[id] = { level: x.level, stats: x.stats, history: x.history.slice(-200) }; }
-    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, pg, slots, rl }));
+    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, pg, vp, slots, rl }));
   } catch (e) { /* storage blocked: display stats just won't survive a reload */ }
 }
 
@@ -4754,6 +4853,10 @@ async function onBoot() {
   const pb = blankPg();
   ON.pg = Object.assign(pb, { seq: 0, last: null, bets: (mine.pg && mine.pg.bets) || pb.bets,
     stats: Object.assign(pb.stats, (mine.pg && mine.pg.stats) || {}), history: (mine.pg && mine.pg.history) || [] });
+  const vb = blankVp(), mv = mine.vp || {};
+  ON.vp = Object.assign(vb, { seq: 0, last: null, machine: VP_RULES.machines[mv.machine] ? mv.machine : vb.machine,
+    coins: mv.coins || vb.coins, denom: VP_RULES.denoms.includes(mv.denom) ? mv.denom : vb.denom,
+    stats: Object.assign(vb.stats, mv.stats || {}), history: mv.history || [] });
   // Slots: display stats and bet sizes from this browser; the feature state comes from the server.
   ON.slots = mergeSlots(mine.slots);
   ON.rl = Object.assign(blankRl(), mine.rl || {}, { bets: {}, recent: [], seq: { american: 0, european: 0 } });
@@ -4767,6 +4870,7 @@ async function onBoot() {
     for (const t of ONLINE_GAMES) onApply(t, onTables(d)[t]);
     if (d.tables.tcp) onTcpApply(d.tables.tcp);
     if (d.tables.pg) onPgApply(d.tables.pg);
+    if (d.tables.vp) onVpApply(d.tables.vp);
     for (const id of SLOTS.MACHINE_IDS) if (d.tables['slot_' + id]) onSlotApply(id, d.tables['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) if (d.tables['rl_' + wid]) onRlApply(wid, d.tables['rl_' + wid]);
     onJackpot(d);
@@ -4837,7 +4941,7 @@ function onRefreshUI() {
 /** Chips in play at the online tables (they count against "broke"). */
 function onInPlay() {
   return ONLINE_GAMES.reduce((n, t) => n + (ON.ts[t].round ? ON.ts[t].round.wagered : 0), 0) +
-    (ON.tcp.round ? ON.tcp.round.wagered : 0) + (ON.pg.round ? ON.pg.round.wagered : 0);
+    (ON.tcp.round ? ON.tcp.round.wagered : 0) + (ON.pg.round ? ON.pg.round.wagered : 0) + (ON.vp.round ? ON.vp.round.wagered : 0);
 }
 
 /**
@@ -6112,6 +6216,398 @@ $('game-pg').addEventListener('click', (e) => {
 $('game-pg').addEventListener('keydown', (e) => {
   const c = e.target && e.target.closest ? e.target.closest('[data-pgc]') : null;
   if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pgPick(+c.dataset.pgc); }
+});
+
+/* ===========================================================================
+   VIDEO POKER: video-poker-core.js (VPOKER) is the game, the same code
+   enumerate-video-poker.js analyses and the online server deals. This
+   section holds cards, moves chips offline (deal and settle only) and draws.
+   Never compute a payout here: VPOKER.settle() does. Offline, the five
+   replacement cards sit in S.vp.round (localStorage): the same
+   obscurity-not-security caveat as a hand-shuffled shoe. Online they never
+   leave the server until the draw.
+   =========================================================================== */
+
+const VP_RULES = VPOKER.checkRules(TABLE_RULES.videoPoker);
+const VP_IDS = Object.keys(VP_RULES.machines);
+function blankVp() {   // runs before VP_RULES exists (blankState), so it reads tables.js directly
+  const R = TABLE_RULES.videoPoker;
+  return {
+    machine: Object.keys(R.machines)[0], coins: R.coinsMax, denom: R.denoms[0],
+    round: null,   // offline { bet, hand, draws, stake }; online the server's view { bet, hand, wagered }
+    stats: { hands: 0, wagered: 0, net: 0, cats: new Array(VPOKER.NCAT).fill(0), graded: 0, perfect: 0, evLost: 0, evWagered: 0, m: {} },
+    history: [],
+  };
+}
+/** Video poker state for the current mode: this browser's offline, the server's view (plus display stats) online. */
+const VPS = () => (online() ? G().vp : S.vp);
+const vpRound = () => VPS().round;
+let vpHeld = [false, false, false, false, false];   // UI only: the hold is sent / applied at the draw
+let vpShown = null;                                  // the settled hand on the screen, for redraws
+
+// Paytable rows, most specific first; a machine shows the rows its paytable names.
+const VC = VPOKER.CAT;
+const VP_ROWS = [
+  { key: 'royal', name: 'Royal flush', cats: [VC.ROYAL] },
+  { key: 'straightFlush', name: 'Straight flush', cats: [VC.STRAIGHT_FLUSH] },
+  { key: 'quadsAcesKick', name: '4 aces + 2-4', cats: [VC.QUADS_ACES_KICK] },
+  { key: 'quadsLowKick', name: '4 2s-4s + A-4', cats: [VC.QUADS_LOW_KICK] },
+  { key: 'quadsAces', name: '4 aces', cats: [VC.QUADS_ACES, VC.QUADS_ACES_KICK] },
+  { key: 'quadsLow', name: '4 2s, 3s, 4s', cats: [VC.QUADS_LOW, VC.QUADS_LOW_KICK] },
+  { key: 'quadsHigh', name: '4 5s-Ks', cats: [VC.QUADS_HIGH] },
+  { key: 'quads', name: 'Four of a kind', cats: [VC.QUADS_HIGH, VC.QUADS_LOW, VC.QUADS_ACES, VC.QUADS_LOW_KICK, VC.QUADS_ACES_KICK] },
+  { key: 'fullHouse', name: 'Full house', cats: [VC.FULL_HOUSE] },
+  { key: 'flush', name: 'Flush', cats: [VC.FLUSH] },
+  { key: 'straight', name: 'Straight', cats: [VC.STRAIGHT] },
+  { key: 'trips', name: 'Three of a kind', cats: [VC.TRIPS] },
+  { key: 'twoPair', name: 'Two pair', cats: [VC.TWO_PAIR] },
+  { key: 'jacks', name: 'Jacks or better', cats: [VC.JACKS] },
+];
+/** The rows one machine shows, highest max-coin pay first; each category belongs to the first row listing it. */
+function vpRows(id) {
+  const m = VP_RULES.machines[id], top = VPOKER.payTable(m, VP_RULES.coinsMax, VP_RULES.coinsMax);
+  const seen = new Set(), rows = [];
+  for (const r of VP_ROWS) {
+    if (m.pays[r.key] === undefined) continue;
+    const cats = r.cats.filter(c => !seen.has(c));
+    cats.forEach(c => seen.add(c));
+    if (cats.length) rows.push({ name: r.name, cats, pay: top[cats[0]] });
+  }
+  return rows.map((r, i) => [r, i]).sort((a, b) => b[0].pay - a[0].pay || a[1] - b[1]).map(x => x[0]);
+}
+const vpEdge = (id, coins) => TABLE_RULES.videoPokerEdge[id][coins === VP_RULES.coinsMax ? 1 : 0];
+const vpPct = (x) => (100 * x).toFixed(2) + '%';
+
+/* ---------- drawing ---------- */
+
+function vpRenderMachines() {
+  const cur = (vpRound() || {}).bet ? vpRound().bet.machine : VPS().machine;
+  $('vpMachines').innerHTML = VP_IDS.map(id => `<button data-vpm="${id}" class="${id === cur ? 'on' : ''}">${VP_RULES.machines[id].name}</button>`).join('');
+  const sel = $('vpDenom');
+  sel.innerHTML = VP_RULES.denoms.map(d => `<option value="${d}"${d === VPS().denom ? ' selected' : ''}>${d}</option>`).join('');
+  sel.value = String(VPS().denom);
+  sel.disabled = !!vpRound();
+}
+
+/** The paytable: one column per coin bet, the current bet's column lit, a winning row lit. */
+function vpRenderPay(id, coins, hitCat) {
+  const m = VP_RULES.machines[id], tables = [];
+  for (let c = 1; c <= VP_RULES.coinsMax; c++) tables.push(VPOKER.payTable(m, c, VP_RULES.coinsMax));
+  $('vpPay').innerHTML = vpRows(id).map(r =>
+    `<tr class="${hitCat != null && r.cats.includes(hitCat) ? 'hit' : ''}"><td>${r.name}</td>` +
+    tables.map((t, i) => `<td class="${i + 1 === coins ? 'col' : ''}">${(t[r.cats[0]] * (i + 1)).toLocaleString()}</td>`).join('') + '</tr>').join('');
+}
+
+/** Five card positions. cards null: card backs. fx(i): deal animation for card i. */
+function vpRenderCards(cards, { can = false, fx = null } = {}) {
+  const el = $('vpCards');
+  el.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'vp-slot' + (can ? ' can' : '') + (can && vpHeld[i] ? ' on' : '');
+    slot.dataset.vpi = i;
+    if (can && slot.setAttribute) { slot.tabIndex = 0; slot.setAttribute('role', 'button'); slot.setAttribute('aria-pressed', vpHeld[i] ? 'true' : 'false'); }
+    slot.innerHTML = '<div class="vp-held">HELD</div>';
+    slot.appendChild(cards ? cardEl(cards[i], false, fx && fx(i)) : cardEl(0, true));
+    el.appendChild(slot);
+  }
+}
+
+function vpRenderStatus(winCoins, denom) {
+  const st = VPS(), r = vpRound();
+  const coins = r ? r.bet.coins : st.coins, d = r ? r.bet.denom : st.denom;
+  $('vpBetTxt').textContent = `Bet ${coins} x ${d} = ${(coins * d).toLocaleString()}`;
+  $('vpWinTxt').textContent = winCoins ? `Win ${winCoins.toLocaleString()} coins = ${(winCoins * denom).toLocaleString()}` : '';
+}
+
+/** Draw the machine: a hand to hold, or between hands (the last result, or card backs). */
+function vpRender(dealFx) {
+  const r = vpRound(), st = VPS();
+  vpRenderMachines();
+  $('vpDeal').textContent = r ? 'Draw' : 'Deal';
+  $('vpHint').hidden = !r;
+  $('vpBetOne').disabled = $('vpBetMax').disabled = !!r;
+  if (r) {
+    vpRenderPay(r.bet.machine, r.bet.coins, null);
+    vpRenderCards(r.hand, { can: !dealFx, fx: dealFx ? (i) => ({ deal: i * ANIM.step }) : null });
+    vpRenderStatus(0, r.bet.denom);
+    const cat = VPOKER.cat5(r.hand), pay = VPOKER.payTable(VP_RULES.machines[r.bet.machine], r.bet.coins, VP_RULES.coinsMax)[cat];
+    $('vpMsg').innerHTML = (pay ? `Dealt <b>${VPOKER.CAT_NAME[cat]}</b>. ` : '') + 'Hold the cards you want, then <b>Draw</b>.';
+    return;
+  }
+  if (vpShown) {
+    const s = vpShown;
+    vpRenderPay(s.bet.machine, s.bet.coins, s.res.returned ? s.res.cat : null);
+    vpRenderCards(s.final);
+    vpRenderStatus(s.res.coinsWon, s.bet.denom);
+    return;
+  }
+  vpRenderPay(st.machine, st.coins, null);
+  vpRenderCards(null);
+  vpRenderStatus(0, st.denom);
+}
+
+/** Tap a card (or press 1-5): hold / unhold it. */
+function vpToggle(i) {
+  if (!vpRound() || animBusy() || (online() && ON.busy)) return;
+  vpHeld[i] = !vpHeld[i];
+  const slot = $('vpCards').children && $('vpCards').children[i];
+  if (slot && slot.classList) { slot.classList.toggle('on', vpHeld[i]); if (slot.setAttribute) slot.setAttribute('aria-pressed', vpHeld[i] ? 'true' : 'false'); }
+  sfx('chip');
+}
+
+/* ---------- deal ---------- */
+
+// The animation gate (animBusy) lives in the click handlers, never here, so the game logic can't depend on it.
+function vpDeal() {
+  if (vpRound() || (online() && ON.busy)) return;
+  const st = VPS(), bet = { machine: st.machine, coins: st.coins, denom: st.denom };
+  const err = VPOKER.betError(bet, VP_RULES);
+  if (err) { $('vpMsg').textContent = err; return; }
+  const stake = bet.coins * bet.denom, limit = econMaxBet();
+  if (stake > limit) { $('vpMsg').textContent = `Your table limit is ${limit.toLocaleString()} a hand. Rank up to raise it.`; return; }
+  if (bankroll() < stake) { $('vpMsg').innerHTML = 'Not enough chips.' + (online() ? onBrokeHint() : econRescueHint()); return; }
+  if (online()) return onVpSend({ op: 'deal', table: 'vp', seq: G().vp.seq, bet });
+  const d = VPOKER.deal(randInt);
+  S.chips -= stake;
+  S.vp.round = { bet, hand: d.hand, draws: d.draws, stake };
+  save();
+  vpStart();
+}
+
+/** A new hand is on the screen. */
+function vpStart() {
+  vpShown = null;
+  vpHeld = [false, false, false, false, false];
+  sfx('coin');
+  renderBank();
+  vpRender(true);
+  const dealt = 5 * ANIM.step + ANIM.deal;
+  animHold(dealt);
+  setTimeout(() => { if (vpRound() && !animBusy()) vpRender(); }, ANIM.off ? 0 : dealt + 30);
+  $('vpHintTxt').textContent = 'Tap a card (or press 1-5) to hold it. Best hold shows the hold with the highest expected return.';
+}
+
+/* ---------- draw ---------- */
+
+function vpDraw() {
+  const r = vpRound();
+  if (!r || (online() && ON.busy)) return;
+  const held = vpHeld.slice();
+  if (online()) return onVpSend({ op: 'act', table: 'vp', seq: G().vp.seq, held });
+  // Settlement is VPOKER.settle(), the only place video poker pays.
+  const final = VPOKER.draw(r.hand, held, r.draws);
+  const res = VPOKER.settle(r.bet, final, VP_RULES);
+  S.chips += res.returned;
+  S.vp.round = null;
+  const econLines = econAfterRound(VPOKER.facts(res, VP_RULES.xpBase));
+  vpSettled(res, r.bet, r.hand, held, final, econLines);
+  save();
+}
+
+/**
+ * A settled hand (offline, or the server's result online): show the draw and
+ * the pay, record display stats. No chips move here.
+ */
+function vpSettled(res, bet, hand, held, final, econLines) {
+  bankHold(bankroll() - res.returned);
+  vpShown = { res, bet, hand, held, final };
+  vpRenderMachines();
+  vpRenderPay(bet.machine, bet.coins, null);
+  let k = 0;
+  vpRenderCards(final, { fx: (i) => (held[i] ? null : { deal: (k++) * ANIM.step }) });
+  for (let i = 0; i < 5; i++) if (held[i] && $('vpCards').children) { const s = $('vpCards').children[i]; if (s && s.classList) s.classList.add('on'); }
+  const revealed = k ? (k - 1) * ANIM.step + ANIM.deal : 0;
+  animHold(revealed);
+  $('vpDeal').textContent = 'Deal'; $('vpHint').hidden = true;
+  $('vpBetOne').disabled = $('vpBetMax').disabled = false;
+  const lines = [res.returned ? `<b>${VPOKER.CAT_NAME[res.cat]}</b>: ${res.payPerCoin} x ${bet.coins} coins = <span class="win">+${res.returned.toLocaleString()}</span>`
+    : `<span class="lost">${res.cat === VC.NOTHING ? 'No win' : VPOKER.CAT_NAME[res.cat]}</span>: -${res.stake.toLocaleString()}`];
+  if (econLines && econLines.length) lines.push(...econLines);
+  $('vpMsg').innerHTML = lines.join('<br>') + (online() ? onBrokeHint() : econRescueHint());
+  animLater($('vpMsg'), revealed);
+  setTimeout(() => {   // light the row and the win once the cards land
+    if (vpShown && vpShown.res === res && !vpRound()) { vpRenderPay(bet.machine, bet.coins, res.returned ? res.cat : null); vpRenderStatus(res.coinsWon, bet.denom); }
+  }, ANIM.off ? 0 : revealed);
+
+  const st = VPS().stats;
+  st.hands++; st.wagered += res.stake; st.net += res.net; st.cats[res.cat]++;
+  const pm = st.m[bet.machine] || (st.m[bet.machine] = { hands: 0, wagered: 0, net: 0, maxW: 0 });
+  pm.hands++; pm.wagered += res.stake; pm.net += res.net; if (bet.coins === VP_RULES.coinsMax) pm.maxW += res.stake;
+  const hist = VPS().history;
+  const entry = { n: st.hands, t: Date.now(), machine: bet.machine, coins: bet.coins, denom: bet.denom,
+                  hand: hand.join(','), held: held.map(h => (h ? 1 : 0)).join(''), final: final.join(','), cat: res.cat, staked: res.stake, net: res.net };
+  hist.push(entry);
+  if (hist.length > 2000) hist.splice(0, hist.length - 2000);
+
+  if (res.returned > res.stake) sfx('win', revealed, res.returned >= 9 * res.stake ? 2 : 1);
+  if (res.returned >= 40 * res.stake && res.net >= 100) setTimeout(() => bigHit(VPOKER.CAT_NAME[res.cat], res.net, VP_RULES.machines[bet.machine].name, null, { bet: res.stake, ladder: 'slots' }), revealed + 400);
+  bankRelease();
+  vpRenderStats(); vpRenderLog();
+  if (online()) onSave();
+  // Grade the hold against perfect play once the cards have landed (display only; ~0.1s of arithmetic).
+  setTimeout(() => vpGrade(entry, bet, hand, held), ANIM.off ? 0 : revealed + 60);
+}
+
+/** Display only: was the hold the best one? Adds to the "given up to imperfect holds" stat. */
+function vpGrade(entry, bet, hand, held) {
+  const t = VPOKER.payTable(VP_RULES.machines[bet.machine], bet.coins, VP_RULES.coinsMax);
+  const { ev, best } = VPOKER.holdEVs(hand, t);
+  let mask = 0; held.forEach((h, i) => { if (h) mask |= 1 << i; });
+  const lost = Math.max(0, ev[best] - ev[mask]);   // per coin
+  const st = VPS().stats;
+  st.graded++; st.evWagered += bet.coins * bet.denom;
+  if (lost < 1e-9) st.perfect++;
+  st.evLost += lost * bet.coins * bet.denom;
+  entry.lost = +(lost * bet.coins * bet.denom).toFixed(2);
+  if (lost >= 1e-9 && S.game === 'vp' && vpShown && vpShown.hand === hand) {
+    const keep = [];
+    for (let i = 0; i < 5; i++) if (best & (1 << i)) keep.push(VPOKER.cardName(hand[i]));
+    $('vpHintTxt').innerHTML = `Perfect play would have held <b>${keep.length ? keep.join(' ') : 'nothing'}</b> ` +
+      `(expected ${(ev[best] * bet.coins * bet.denom).toFixed(1)} vs your hold's ${(ev[mask] * bet.coins * bet.denom).toFixed(1)}).`;
+  } else if (S.game === 'vp' && vpShown && vpShown.hand === hand) $('vpHintTxt').textContent = 'Your hold was a best hold.';
+  vpRenderStats(); vpRenderLog();
+  if (online()) onSave(); else save();
+}
+
+/** The hint: hold what perfect play would hold. */
+function vpBest() {
+  const r = vpRound();
+  if (!r || animBusy() || (online() && ON.busy)) return;
+  const t = VPOKER.payTable(VP_RULES.machines[r.bet.machine], r.bet.coins, VP_RULES.coinsMax);
+  const { ev, best } = VPOKER.holdEVs(r.hand, t);
+  vpHeld = [0, 1, 2, 3, 4].map(i => !!(best & (1 << i)));
+  vpRender();
+  $('vpHintTxt').innerHTML = `Best hold: expected return <b>${(ev[best] * r.bet.coins * r.bet.denom).toFixed(2)}</b> ` +
+    `on a ${(r.bet.coins * r.bet.denom).toLocaleString()} bet (every possible draw of all 32 holds, counted).`;
+}
+
+/* ---------- stats, log, rules ---------- */
+
+function vpRenderStats() {
+  const s = VPS().stats, ret = (net, w) => w ? (net >= 0 ? '+' : '') + (100 * net / w).toFixed(2) + '%' : '&ndash;';
+  const rows = [
+    ['Hands', s.hands.toLocaleString()],
+    ['Wagered / net', `${s.wagered.toLocaleString()} / ${s.net >= 0 ? '+' : ''}${s.net.toLocaleString()}`],
+    ['Your return', ret(s.net, s.wagered)],
+    ['Holds matching perfect play', s.graded ? `${(100 * s.perfect / s.graded).toFixed(1)}% of ${s.graded.toLocaleString()}` : '&ndash;'],
+    ['Given up to other holds', s.evWagered ? `${(100 * s.evLost / s.evWagered).toFixed(2)}% of wagers <span class="sub">(expected, on top of the edge)</span>` : '&ndash;'],
+  ];
+  for (const id of VP_IDS) {
+    const p = s.m[id];
+    if (!p || !p.hands) continue;
+    const exp = p.wagered ? -(p.maxW * vpEdge(id, VP_RULES.coinsMax) + (p.wagered - p.maxW) * vpEdge(id, 1)) / p.wagered : 0;
+    rows.push([VP_RULES.machines[id].name, `${ret(p.net, p.wagered)} over ${p.hands.toLocaleString()} <span class="sub">(perfect play: ${(100 * exp).toFixed(2)}%)</span>`]);
+  }
+  const hits = vpRows(VPS().machine).filter(r => r.cats.some(c => s.cats[c])).map(r => `${r.name} ${r.cats.reduce((n, c) => n + s.cats[c], 0)}`);
+  if (hits.length) rows.push(['Hands made (all machines)', `<span class="sub">${hits.join(' &middot; ')}</span>`]);
+  $('vpStats').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+}
+function vpRenderLog() {
+  const h = VPS().history.slice(-30).reverse();
+  const cards = (s, held) => s.split(',').map((x, i) => (held && held[i] === '1' ? `<b>${VPOKER.cardName(+x)}</b>` : VPOKER.cardName(+x))).join(' ');
+  $('vpLog').innerHTML = h.length ? h.map(x =>
+    `<div class="row"><span>#${x.n}</span> <span>${cards(x.hand, x.held)}</span> &rarr; <span>${cards(x.final)}</span> ` +
+    `<span class="sub">${x.net > 0 || x.cat ? VPOKER.CAT_NAME[x.cat] : ''}</span> ` +
+    `<span class="${x.net > 0 ? 'win' : x.net < 0 ? 'lost' : 'pushc'}">${x.net >= 0 ? '+' : ''}${x.net}</span>` +
+    (x.lost ? ` <span class="sub" title="expected chips given up by this hold">(-${x.lost} EV)</span>` : '') + '</div>').join('')
+    : '<div class="hint" style="margin:0">No hands yet. Held cards show in bold.</div>';
+}
+function vpRenderRules() {
+  const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  $('vpRules').innerHTML =
+    '<p>Five-card draw from one 52-card deck, shuffled fresh every hand. You get five cards, hold any of them, and every card you ' +
+    'don\'t hold is replaced from the same deck. Pays are per coin and include your bet ("N for 1"); bet 1 to ' +
+    `${VP_RULES.coinsMax} coins of one size. The royal flush pays ${VP_RULES.machines.jacks.pays.royal} per coin, ` +
+    `or <b>${VP_RULES.machines.jacks.pays.royalMax} per coin at ${VP_RULES.coinsMax} coins</b>, so max coins returns more.</p>` +
+    '<p>The whole hand is decided at the deal: the shuffle puts your five cards on top and the five replacements right behind them, ' +
+    'in order. Your hold only chooses which of them you keep. Online, the replacements stay on the server until you draw.</p>' +
+    '<table><tr><th>Machine</th><th>Return, perfect play</th></tr>' +
+    VP_IDS.map(id => row(`${VP_RULES.machines[id].name} <span class="sub">(${VP_RULES.machines[id].short})</span>`,
+      `${vpPct(1 - vpEdge(id, VP_RULES.coinsMax))} at ${VP_RULES.coinsMax} coins &middot; ${vpPct(1 - vpEdge(id, 1))} at 1-${VP_RULES.coinsMax - 1}`)).join('') +
+    '</table>' +
+    '<p class="sub" style="margin-top:8px">Exact: every one of the 2,598,960 possible deals, each of its 32 holds and every possible draw, ' +
+    'counted by enumerate-video-poker.js (which also reproduces the published 99.54% of full-pay 9/6 Jacks or Better, and these machines\' ' +
+    'published returns). "Perfect play" means always making the hold with the highest expected return, which <b>Best hold</b> shows you; ' +
+    'other holds return less, and the session panel says how much.</p>';
+}
+
+/** Display only: redraw for the current mode (a reload, an online/offline switch, a refused request). */
+function vpRestore(note) {
+  if (vpRound()) { vpShown = null; vpRender(); if (note) $('vpMsg').innerHTML = note + '<br>' + $('vpMsg').innerHTML; }
+  else { vpRender(); if (!vpShown) $('vpMsg').textContent = note || 'Pick a machine and a coin size, then deal.'; }
+  vpRenderStats(); vpRenderLog(); vpRenderRules();
+}
+
+/* ---------- online ---------- */
+
+function onVpApply(view) {
+  if (!view) return;
+  G().vp.seq = view.seq;
+  G().vp.round = view.round;
+  G().vp.last = view.last;
+}
+
+/** Send one video poker deal / draw to the server; show what it dealt and settled. */
+async function onVpSend(body) {
+  if (ON.busy) return;
+  ON.busy = true;
+  let d = null;
+  try { d = await onCall(body); }
+  catch (e) {
+    try { const s2 = await onCall({ op: 'state' }); if (s2.ok) { ON.wallet = s2.wallet; onVpApply(onTables(s2).vp); } } catch (e2) { /* still offline */ }
+    d = { ok: false, message: 'Connection problem. The machine shows what the server has; try again.' };
+  }
+  if (!ON) return;
+  ON.busy = false;
+  if (d.error === 'signed_out') { $('vpMsg').textContent = d.message; onStop(); return; }
+  if (d.wallet) ON.wallet = d.wallet;
+  if (d.view) onVpApply(d.view);
+  econRenderHeader();
+  if (S.game !== 'vp' || !online()) { onSave(); renderBank(); return; }
+  if (!d.ok) { vpRestore(d.message || 'The server refused that.'); return; }
+  const events = d.events || [];
+  if (body.op === 'deal') { econAnnounce(events); vpStart(); onSave(); return; }
+  const L = G().vp.last;
+  vpSettled(L.result, L.bet, L.hand, L.held, L.final, econAnnounce(events));
+}
+
+/* ---------- wiring ---------- */
+
+function vpSetBet(coins, denom) {
+  if (vpRound() || animBusy() || (online() && ON.busy)) return;
+  const st = VPS();
+  if (coins != null) st.coins = coins;
+  if (denom != null) st.denom = denom;
+  vpShown = null;
+  vpRender();
+  save(); if (online()) onSave();
+}
+$('vpMachines').addEventListener('click', (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-vpm]') : null;
+  if (!b || vpRound() || animBusy() || (online() && ON.busy)) return;
+  VPS().machine = b.dataset.vpm; vpShown = null; vpRender(); vpRenderStats();
+  save(); if (online()) onSave();
+});
+$('vpDenom').onchange = () => vpSetBet(null, parseInt($('vpDenom').value, 10));
+$('vpBetOne').onclick = () => { sfx('coin'); vpSetBet(VPS().coins % VP_RULES.coinsMax + 1, null); };
+// Bet max: max coins and deal, as on a real machine.
+$('vpBetMax').onclick = () => { if (vpRound() || animBusy() || (online() && ON.busy)) return; vpSetBet(VP_RULES.coinsMax, null); vpDeal(); };
+$('vpDeal').onclick = () => { if (animBusy()) return; if (vpRound()) vpDraw(); else vpDeal(); };
+$('vpHint').onclick = () => vpBest();
+$('vpCards').addEventListener('click', (e) => {
+  const s = e.target && e.target.closest ? e.target.closest('[data-vpi]') : null;
+  if (s) vpToggle(+s.dataset.vpi);
+});
+$('vpCards').addEventListener('keydown', (e) => {
+  const s = e.target && e.target.closest ? e.target.closest('[data-vpi]') : null;
+  if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); vpToggle(+s.dataset.vpi); }
+});
+document.addEventListener('keydown', (e) => {
+  if (S.game !== 'vp' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (e.key >= '1' && e.key <= '5') vpToggle(+e.key - 1);
 });
 
 /* ===========================================================================

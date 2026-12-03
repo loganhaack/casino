@@ -610,6 +610,7 @@
       fb:       { name: 'Free Bet',         minutes: 60, tiers: [2, 2.5, 6] },
       tcp:      { name: 'Three Card Poker', minutes: 60, tiers: [2, 4, 15] },
       pg:       { name: 'Pai Gow',          minutes: 60, tiers: [1.9, 4, 20] },
+      vp:       { name: 'Video Poker',      minutes: 30, tiers: [3, 8, 25] },
     },
   };
   STARS.GAME_IDS = Object.keys(STARS.games);

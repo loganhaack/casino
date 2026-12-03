@@ -28,6 +28,9 @@ which means you can verify it exactly rather than estimate it.
 | `paigow-core.js` | Pai Gow Poker: joker deck, hand values, house way, settlement. Loaded by the game, the harnesses and the server. |
 | `enumerate-paigow.js` | Every seven-card hand: 52-card textbook counts, then all 154,143,080 joker-deck hands for the exact side-bet edges. |
 | `test-paigow.js` | Joker rules, evaluator cross-checks, house way on 1M hands, settlement, simulated ante edge, real page accounting. |
+| `video-poker-core.js` | Video poker: hand categories, paytables, deal/draw/settle, and the exact best-hold math. Loaded by the game, the harnesses and the server. |
+| `enumerate-video-poker.js` | Perfect-play returns from every one of the 2,598,960 deals and all 32 holds of each; checked against published figures. |
+| `test-video-poker.js` | Evaluator vs a plain one on every hand, brute-force holds vs the enumerator, simulated perfect play, real page accounting. |
 
 ## Running it
 
@@ -84,6 +87,24 @@ match the textbook seven-card table exactly (e.g. 4,324 royal flushes,
 | Ante (5% commission, house way vs house way) | 2.68% | 200M simulated rounds: 2.6848% +/- 0.0053% |
 | Seven-Card Bonus | 7.2688% | exact |
 | Pai Gow Hedge | 6.3842% | exact |
+
+## Video poker: verified numbers
+
+`enumerate-video-poker.js` takes every one of the 2,598,960 possible deals,
+every one of its 32 holds and every possible draw (counted by
+inclusion-exclusion over all five-card hands, so it runs in about 25 seconds),
+and plays each deal perfectly. As a check it reproduces the published 99.5439%
+of full-pay 9/6 Jacks or Better (royal 1 in 40,391), then the machines here:
+
+| Machine | Return at 5 coins | At 1-4 coins | Published (5 coins) |
+|---|---|---|---|
+| Jacks or Better 8/5 | 97.2984% | 96.0635% | 97.2984% |
+| Bonus Poker 7/5 | 98.0147% | 96.7795% | 98.0147% |
+| Double Double Bonus 9/5 | 97.8729% | 96.6409% | 97.8729% |
+
+"Perfect play" is the hold with the highest expected return; the page's
+Best hold button computes it by brute force (every draw of every hold), and
+`test-video-poker.js` checks that against the enumerator's counting method.
 
 ## Blackjack: verified numbers
 
@@ -239,6 +260,13 @@ through saving (the vault), not handouts. Never through odds.
       reel strips, free spins, online and offline.
 - [x] Linked progressive jackpots (Mini/Minor must-hit-by with published
       SHA-256 commitments, Major/Grand mystery), big-hit popups, sound.
+
+### Video poker (done)
+
+Three machines (8/5 Jacks or Better, 7/5 Bonus Poker, 9/5 Double Double Bonus),
+1-5 coins, exact perfect-play returns, a Best hold hint, and a session panel
+that grades every hold against perfect play. A bank on the slot floor of
+the map. Online and offline; star events too.
 
 ### Star tournaments (done)
 

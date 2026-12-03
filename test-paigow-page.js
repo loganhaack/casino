@@ -28,7 +28,7 @@ function loadPage() {
     document: { getElementById: getEl, querySelectorAll: () => [], createElement: () => makeEl('tmp'), addEventListener: () => {} },
     BJ: require('./blackjack-core.js'), ECON: require('./economy.js'), TABLE_RULES: require('./tables.js'),
     TCP: require('./tcp-core.js'), SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'),
-    ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'),
+    ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'),
   };
   sandbox.globalThis = sandbox;
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');

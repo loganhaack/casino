@@ -135,6 +135,32 @@
     // 2.6848% +/- 0.0053% (2026-12-02). Checked by test-paigow.js.
     paigowHouseEdge: 0.0268,
 
+    // Video poker, played by video-poker-core.js. Pays are per coin, N for 1
+    // (the pay includes the bet). A bet is 1-5 coins of one size; the royal
+    // pays royalMax per coin at max coins. Change any of these and re-run
+    //   node enumerate-video-poker.js && node test-video-poker.js
+    // and update the edges below.
+    videoPoker: {
+      coinsMax: 5,
+      denoms: [1, 5, 10, 25, 100, 250, 1000],   // coin sizes; your rank's table limit caps coins x size
+      xpBase: 5,   // the "table minimum" XP is measured from (a max-coin hand of 1s), like a slot's smallest spin
+      machines: {
+        jacks: { name: 'Jacks or Better', short: '8/5 Jacks',
+          pays: { royal: 250, royalMax: 800, straightFlush: 50, quads: 25, fullHouse: 8, flush: 5,
+                  straight: 4, trips: 3, twoPair: 2, jacks: 1 } },
+        bonus: { name: 'Bonus Poker', short: '7/5 Bonus',
+          pays: { royal: 250, royalMax: 800, straightFlush: 50, quadsAces: 80, quadsLow: 40, quadsHigh: 25,
+                  fullHouse: 7, flush: 5, straight: 4, trips: 3, twoPair: 2, jacks: 1 } },
+        ddb: { name: 'Double Double Bonus', short: '9/5 Double Double',
+          pays: { royal: 250, royalMax: 800, straightFlush: 50, quadsAcesKick: 400, quadsLowKick: 160,
+                  quadsAces: 160, quadsLow: 80, quadsHigh: 50, fullHouse: 9, flush: 5,
+                  straight: 4, trips: 3, twoPair: 1, jacks: 1 } },
+      },
+    },
+    // Exact, perfect play, from enumerate-video-poker.js: [1-4 coins, max coins].
+    // Max-coin returns match the published 97.2984% / 98.0147% / 97.8729%.
+    videoPokerEdge: { jacks: [0.0393645, 0.0270157], bonus: [0.0322053, 0.0198531], ddb: [0.0335907, 0.0212706] },
+
     // Opening balance: offline (a new save) and online (a new server wallet).
     startingChips: 1000,
   };

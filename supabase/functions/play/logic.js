@@ -40,11 +40,12 @@
       require('../_shared/slots-core.js'),
       require('../_shared/jackpot.js'),
       require('../_shared/roulette-core.js'),
-      require('../_shared/paigow-core.js'));
+      require('../_shared/paigow-core.js'),
+      require('../_shared/video-poker-core.js'));
   } else {
-    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE, root.PAIGOW);
+    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE, root.PAIGOW, root.VPOKER);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE, PAIGOW) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE, PAIGOW, VPOKER) {
   'use strict';
 
   /** Online tables. Same rules objects the page builds (BJ_TABLES). */
@@ -63,9 +64,10 @@
   /** Roulette wheels: one table each. */
   const RL_TABLES = { rl_american: 'american', rl_european: 'european' };
   const isRoulette = (t) => t in RL_TABLES;
-  /** Every online table: the blackjack tables above, Three Card Poker, Pai Gow, the slots, roulette. */
-  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', 'pg', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
+  /** Every online table: the blackjack tables above, Three Card Poker, Pai Gow, video poker, the slots, roulette. */
+  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', 'pg', 'vp', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
   const PG_RULES = PAIGOW.checkRules(TABLE_RULES.paigow);
+  const VP_RULES = VPOKER.checkRules(TABLE_RULES.videoPoker);
   const SIDE_KEYS = Object.keys(BJ.SIDE_BETS);
   const ACTIONS = ['insure', 'decline', 'hit', 'stand', 'double', 'split'];
   const TCP_ACTIONS = ['play', 'fold'];
@@ -184,8 +186,17 @@
     return v;
   }
 
+  /** A video poker hand as the player may see it: never the replacement cards. */
+  function vpRoundView(r) {
+    if (!r) return null;
+    const v = clone(r);
+    delete v.draws;
+    return v;
+  }
+
   function tableView(ts, chips, t) {
     const r = ts.round;
+    if (t === 'vp') return { seq: ts.seq, rounds: ts.n, round: vpRoundView(r), last: vpRoundView(ts.last) };
     if (t === 'pg') return { seq: ts.seq, rounds: ts.n, round: pgRoundView(r), last: pgRoundView(ts.last) };
     // A slot table holds no secret: the next spin isn't decided until it's played.
     if (isSlot(t)) return { seq: ts.seq, rounds: ts.n, free: ts.free || null, last: ts.last || null };
@@ -392,6 +403,51 @@
     ts.n++;
     // After settlement, on facts only: XP, quests, promos. Can't touch the hand.
     after(turn, PAIGOW.facts(res, r.bets, PG_RULES.minBet));
+  }
+
+  /* ------------------------------------------------------- video poker -- */
+
+  // One deck per hand, shuffled at the deal (VPOKER.deal): the five cards
+  // shown and the five replacements behind them are fixed then, and the
+  // replacements never leave the server until the draw. Act is the hold.
+
+  function vpDeal(turn, req, randInt) {
+    const ts = turn.ts, a = turn.acct;
+    if (ts.round) refuse('round_in_progress', 'Draw on the hand you have first.');
+    const b = req.bet;
+    if (!b || typeof b !== 'object' || Array.isArray(b)) refuse('bad_request', 'Bad bet.');
+    const bet = { machine: b.machine, coins: b.coins, denom: b.denom };
+    const err = VPOKER.betError(bet, VP_RULES);
+    if (err) refuse('bad_bet', err);
+    const stake = bet.coins * bet.denom, limit = limitOf(a);
+    if (stake > limit) overLimit(a, limit, 'a hand');
+    if (a.chips < stake) refuse('not_enough_chips', 'Not enough chips.');
+    const { hand, draws } = VPOKER.deal(randInt || BJ.cryptoRandInt);
+    turn.ref = `vp:${ts.n + 1}`;
+    ts.round = { bet, hand, draws, wagered: stake, phase: 'hold' };
+    ts.last = null;
+    a.rows.push({ account: 'chips', amount: -stake, kind: 'bet', table_id: 'vp', ref: turn.ref });
+    a.chips -= stake;
+  }
+
+  function vpAct(turn, req) {
+    const ts = turn.ts, r = ts.round, a = turn.acct;
+    if (!r) refuse('no_round', 'There is no hand in progress.');
+    const held = VPOKER.holdOf(req.held);
+    if (!held) refuse('bad_request', 'Send five true/false holds.');
+    turn.ref = `vp:${ts.n + 1}`;
+    const final = VPOKER.draw(r.hand, held, r.draws);
+    const res = VPOKER.settle(r.bet, final, VP_RULES);
+    if (res.stake !== r.wagered) throw new Error('vp: stake does not match chips taken');
+    if (res.returned > 0) {
+      a.rows.push({ account: 'chips', amount: res.returned, kind: 'payout', table_id: 'vp', ref: turn.ref });
+      a.chips += res.returned;
+    }
+    ts.last = { bet: r.bet, hand: r.hand, held, final, wagered: r.wagered, phase: 'done', result: res };
+    ts.round = null;
+    ts.n++;
+    // After settlement, on facts only: XP, quests, promos. Can't touch the hand.
+    after(turn, VPOKER.facts(res, VP_RULES.xpBase));
   }
 
   /* ------------------------------------------------------------- slots -- */
@@ -656,6 +712,7 @@
    *   { op: 'act',  table, seq, action: 'hit'|'stand'|'double'|'split'|'insure'|'decline' }
    *   { op: 'deal', table: 'tcp', seq, bets: { ante, pp, scb } }
    *   { op: 'act',  table: 'tcp', seq, action: 'play'|'fold' }
+   *   { op: 'deal', table: 'vp', seq, bet: { machine, coins, denom } }   (then act with held: [5 booleans])
    *   { op: 'deal', table: 'slot_<machine>', seq, level }   (one spin; during free spins level is ignored)
    *   { op: 'deal', table: 'rl_american'|'rl_european', seq, bets: { betId: chips } }   (one roulette spin)
    *   { op: 'claim', i, day }        { op: 'claimAll' }
@@ -736,6 +793,9 @@
           } else if (t === 'pg') {
             if (req.op === 'deal') pgDeal(turn, req, randInt);
             else pgAct(turn, req);
+          } else if (t === 'vp') {
+            if (req.op === 'deal') vpDeal(turn, req, randInt);
+            else vpAct(turn, req);
           } else if (req.op === 'deal') deal(turn, t, req, randInt);
           else act(turn, t, req, randInt);
           turn.ts.seq++;

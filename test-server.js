@@ -29,6 +29,7 @@ const TABLE_RULES = require('./tables.js');
 const PLAY = require('./supabase/functions/play/logic.js');
 const TCP = require('./tcp-core.js');
 const PAIGOW = require('./paigow-core.js');
+const VPOKER = require('./video-poker-core.js');
 const SLOTS = require('./slots-core.js');
 const JACKPOT = require('./jackpot.js');
 const ROULETTE = require('./roulette-core.js');
@@ -175,7 +176,9 @@ function checkView(res, label) {
   ok(!/"pos"/.test(json), label + ': shoe position object was sent');
   const views = res.tables ? Object.values(res.tables) : res.view ? [res.view] : [];
   for (const v of views) {
-    if (v.round && v.round.bets) {        // Three Card Poker / Pai Gow: no dealer card shows before the hand ends
+    if (v.round && v.round.hand) {        // video poker: the replacement cards never leave the server before the draw
+      ok(!('draws' in v.round) && v.round.hand.length === 5, label + ': video poker replacement cards sent');
+    } else if (v.round && v.round.bets) { // Three Card Poker / Pai Gow: no dealer card shows before the hand ends
       ok([3, 7].includes(v.round.dealer.length) && v.round.dealer.every(c => c === null), label + ': TCP / Pai Gow dealer card visible mid-hand');
     } else if (v.round && v.round.phase !== 'done') {
       ok(v.round.dealer.length === 2 && v.round.dealer[1] === null, label + ': hole card visible mid-round');
@@ -847,6 +850,111 @@ async function main() {
     ok(lv1.every((x, i) => x === direct[i]), 'server hands identical to PAIGOW.dealHand + settle driven directly');
     ok(lv1.every((x, i) => x === diamond[i]), 'Lv1 with 1,000 and Diamond with 200,000 got different hands');
     report('200 hands: same cards and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
+  }
+
+  section('video poker');
+  {
+    const f = fail, st = memStore();
+    await PLAY.handle(st, 'u', { op: 'state' });
+    const deal = (bet, o) => PLAY.handle(st, 'u', Object.assign({ op: 'deal', table: 'vp', seq: 0, bet }, o || {}));
+    const cases = [
+      [{ machine: 'jacks', coins: 0, denom: 1 }, 'bad_bet'], [{ machine: 'jacks', coins: 6, denom: 1 }, 'bad_bet'],
+      [{ machine: 'jacks', coins: 2.5, denom: 1 }, 'bad_bet'], [{ machine: 'jacks', coins: 1, denom: 2 }, 'bad_bet'],
+      [{ machine: 'nope', coins: 1, denom: 1 }, 'bad_bet'], [{ machine: 'jacks', coins: '5', denom: 1 }, 'bad_bet'],
+      [[1], 'bad_request'], [null, 'bad_request'],
+      [{ machine: 'ddb', coins: 5, denom: 250 }, 'over_limit'],   // 1,250 > Bronze's 500
+    ];
+    for (const [b, code] of cases) {
+      const r = await deal(b);
+      ok(!r.ok && r.error === code, `vp deal ${JSON.stringify(b)} should be ${code}, got ${r.error}`);
+    }
+    ok((await PLAY.handle(st, 'u', { op: 'act', table: 'vp', seq: 0, held: [true, true, true, true, true] })).error === 'no_round', 'draw with no hand refused');
+    ok(st.ledger.length === 1 && st.wallets.get('u').chips === 1000, 'refused requests wrote nothing');
+    let r = await deal({ machine: 'bonus', coins: 5, denom: 25 });
+    ok(r.ok && r.view.round && r.view.round.hand.length === 5 && !('draws' in r.view.round), 'deal shows five cards, never the replacements');
+    checkView(r, 'vp deal');
+    const st0 = await PLAY.handle(st, 'u', { op: 'state' });
+    checkView(st0, 'state mid-hand');
+    ok(!JSON.stringify(st0).includes('"draws"'), 'state never carries the replacement cards');
+    ok(st.wallets.get('u').chips === 1000 - 125 && st.wallets.get('u').chips === st.ledgerSum('u'), 'stake taken at the deal');
+    const seq = r.view.seq;
+    for (const bad of [[true, true], [1, 0, 0, 0, 0], 'all', null, [true, true, true, true, true, true]]) {
+      ok((await PLAY.handle(st, 'u', { op: 'act', table: 'vp', seq, held: bad })).error === 'bad_request', 'bad hold refused: ' + JSON.stringify(bad));
+    }
+    ok((await deal({ machine: 'jacks', coins: 1, denom: 1 }, { seq })).error === 'round_in_progress', 'second deal mid-hand refused');
+    const hand = r.view.round.hand;
+    const done = await PLAY.handle(st, 'u', { op: 'act', table: 'vp', seq, held: [true, false, true, false, false] });
+    ok(done.ok && !done.view.round && done.view.last.final.length === 5, 'the draw settles');
+    ok(done.view.last.final[0] === hand[0] && done.view.last.final[2] === hand[2], 'held cards stay');
+    ok(st.wallets.get('u').chips === st.ledgerSum('u'), 'ledger identity after the draw');
+    report('validation, replacements never sent, holds checked, table limit', f);
+  }
+  {
+    const f = fail, st = memStore(), rnd = mulberry32(31), randInt = seededInt(5151);
+    const N = Math.max(3000, ROUNDS);
+    const R = TABLE_RULES.videoPoker, ids = Object.keys(R.machines);
+    let seq = 0, net = 0;
+    await PLAY.handle(st, 'p', { op: 'state' });
+    for (let i = 0; i < N; i++) {
+      const w = st.wallets.get('p');
+      if (w.chips < 600) await st.commit('p', w.version, { chips: w.chips + 5000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 5000, kind: 'quests' }] });
+      const bet = { machine: ids[Math.floor(rnd() * ids.length)], coins: 1 + Math.floor(rnd() * 5), denom: R.denoms[Math.floor(rnd() * 4)] };
+      let r = await PLAY.handle(st, 'p', { op: 'deal', table: 'vp', seq, bet }, { randInt });
+      if (!r.ok) { ok(false, 'vp deal refused: ' + r.message); break; }
+      checkView(r, 'vp deal');
+      seq = r.view.seq;
+      const held = [0, 1, 2, 3, 4].map(() => rnd() < 0.4);
+      r = await PLAY.handle(st, 'p', { op: 'act', table: 'vp', seq, held }, { randInt });
+      if (!r.ok) { ok(false, 'vp act refused: ' + r.message); break; }
+      checkView(r, 'vp act');
+      seq = r.view.seq;
+      const last = r.view.last;
+      ok(JSON.stringify(last.held) === JSON.stringify(held) && last.final.every((c, k) => !held[k] || c === last.hand[k]), 'the server kept the held cards');
+      const again = VPOKER.settle(last.bet, last.final, R);
+      ok(JSON.stringify(again) === JSON.stringify(last.result), 'server result == VPOKER.settle on the same cards');
+      net += last.result.net;
+      const wc = st.wallets.get('p').chips;
+      ok(wc === st.ledgerSum('p'), 'chips == sum(ledger)');
+      const grants = st.ledger.filter(x => x.user === 'p' && x.account === 'chips' && !['opening', 'bet', 'payout'].includes(x.kind)).reduce((a, x) => a + x.amount, 0);
+      ok(wc === TABLE_RULES.startingChips + grants + net, 'chips == opening + grants + game net');
+      if (fail - f > 20) break;
+    }
+    const games = st.ledger.filter(x => x.user === 'p' && x.table_id === 'vp' && (x.kind === 'bet' || x.kind === 'payout')).reduce((a, x) => a + x.amount, 0);
+    ok(games === net, 'vp bet + payout rows == sum of hand nets');
+    report(`fuzz: ${N} hands, ledger identity every request, result == VPOKER.settle, replacements never sent`, f);
+  }
+  {
+    // Same game as the page; and the deal is indifferent to who you are (hard rule 2).
+    const f = fail, R = TABLE_RULES.videoPoker;
+    const holdOf = (i) => [0, 1, 2, 3, 4].map(k => ((i * 7 + k * 3) % 5) < 2);
+    async function serverHands(xp, chips) {
+      const st = memStore();
+      await PLAY.handle(st, 'u', { op: 'state' });
+      const w = st.wallets.get('u');
+      await st.commit('u', w.version, { chips, vault: 0, econ: Object.assign(w.econ, { xp }), ledger: chips !== w.chips ? [{ account: 'chips', amount: chips - w.chips, kind: 'quests' }] : [] });
+      const ri = seededInt(7171), out = [];
+      let seq = 0;
+      for (let i = 0; i < 300; i++) {
+        let r = await PLAY.handle(st, 'u', { op: 'deal', table: 'vp', seq, bet: { machine: 'ddb', coins: 5, denom: 5 } }, { randInt: ri });
+        seq = r.view.seq;
+        r = await PLAY.handle(st, 'u', { op: 'act', table: 'vp', seq, held: holdOf(i) }, { randInt: ri });
+        seq = r.view.seq;
+        out.push(JSON.stringify([r.view.last.hand, r.view.last.final, r.view.last.result.net]));
+        const w2 = st.wallets.get('u');
+        if (w2.chips < 200) await st.commit('u', w2.version, { chips: w2.chips + 1000, vault: 0, econ: w2.econ, ledger: [{ account: 'chips', amount: 1000, kind: 'quests' }] });
+      }
+      return out;
+    }
+    const ri = seededInt(7171), direct = [];
+    for (let i = 0; i < 300; i++) {
+      const { hand, draws } = VPOKER.deal(ri);
+      const final = VPOKER.draw(hand, holdOf(i), draws);
+      direct.push(JSON.stringify([hand, final, VPOKER.settle({ machine: 'ddb', coins: 5, denom: 5 }, final, R).net]));
+    }
+    const lv1 = await serverHands(0, 1000), diamond = await serverHands(500000, 200000);
+    ok(lv1.every((x, i) => x === direct[i]), 'server hands identical to VPOKER.deal + draw + settle driven directly');
+    ok(lv1.every((x, i) => x === diamond[i]), 'Lv1 with 1,000 and Diamond with 200,000 got different hands');
+    report('300 hands: same cards and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
   }
 
   section('slots');

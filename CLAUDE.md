@@ -7,7 +7,7 @@ Context for Claude Code working in this repo.
 A play-chip casino game (no real money, ever) built so that its odds are
 verifiable rather than trusted. Three Card Poker, Blackjack (with 21+3 and
 Perfect Pairs side bets), Free Bet Blackjack (with Pot of Gold), Pai Gow Poker,
-roulette, four slot machines, the
+video poker (three machines), roulette, four slot machines, the
 economy (`economy.js`) and Supabase accounts with server-side play are done.
 
 The origin of the project: social casino apps are unregulated and have every
@@ -29,7 +29,9 @@ node test-slots.js             # real page code: slot chip accounting, RTP withi
 node test-roulette.js          # layout + exact odds, settle vs brute force, uniform pockets, page accounting, ~3min
 node enumerate-paigow.js       # every 7-card hand (52-card textbook check, then 154M joker-deck hands), side-bet edges exact, ~10s
 node test-paigow.js [rounds]   # joker rules, evaluator cross-checks, house way, settle, simulated ante edge, page accounting, ~2min
-node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/tables/economy into supabase/functions/_shared/
+node enumerate-video-poker.js  # perfect-play return of every machine, all 2,598,960 deals x 32 holds, ~25s; fails if videoPokerEdge drifts
+node test-video-poker.js [n]   # evaluator vs plain one, brute-force holds vs enumerator, simulated perfect play, page accounting, ~2.5min
+node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/video-poker-core/tables/economy into supabase/functions/_shared/
 node sync-shared.js --check    # fails if the server's copies drift from the root files
 node test-server.js            # online table server vs in-memory commit_turn: ledger, no leaks, same game, ~30s
 node test-online-page.js       # real page code playing online against the real server logic, ~10s
@@ -246,7 +248,7 @@ weekly event calendar, daily quests, and the cosmetics shop.
   then explicit column grants and policies. Verify from outside with the
   publishable key that anonymous reads/writes get `42501`.
 - Edge Functions load `supabase/functions/_shared/` copies of
-  `blackjack-core.js`, `tcp-core.js`, `slots-core.js`, `jackpot.js`, `roulette-core.js`, `tables.js` and `economy.js`. Those are byte-identical
+  `blackjack-core.js`, `tcp-core.js`, `slots-core.js`, `jackpot.js`, `roulette-core.js`, `paigow-core.js`, `video-poker-core.js`, `tables.js` and `economy.js`. Those are byte-identical
   copies made by `sync-shared.js`; never edit them. Edit the root file, re-sync,
   and run `--check` before any deploy (the eval3() drift rule, server edition).
 - **Online server** is the `play` Edge Function. `logic.js` is all of its
@@ -270,7 +272,7 @@ weekly event calendar, daily quests, and the cosmetics shop.
   the dealer's three cards are null in the page until the hand is over. An
   Online/Offline button under the chips switches. Display stats/bets persist
   under `casino.online.v1`.
-- Online: every game (Blackjack, Free Bet, Three Card Poker, slots, roulette), weekly tournaments, XP (incl.
+- Online: every game (Blackjack, Free Bet, Three Card Poker, Pai Gow, video poker, slots, roulette), weekly tournaments, XP (incl.
   Double XP), quests + claiming, event promos, both wheels, vault + interest,
   shop + equip. Every server request first catches the day up
   (`ensureQuests`, `accrueVault`).
@@ -397,6 +399,35 @@ that spirit but with our own names and paytables, not the app's.
   table `pg`: deal, then act `{ high, low }`; the server checks they are
   exactly the dealt cards and a legal split; dealer cards null until settled.
 
+## Video poker
+
+`video-poker-core.js` (`VPOKER`): `cat5()` (allocation-free, finest-grain
+categories incl. DDB kicker quads; a machine's paytable falls back
+kicker -> rank -> `quads`), `payTable()`, `deal()` (shuffle; the hand is the
+first five cards, the replacements the next five in order), `draw()`,
+`settle()`, plus the exact math: `buildCounts()` / `bestHolds()` (counting
+tables + inclusion-exclusion via a superset Moebius transform over a hand's
+32 subsets) and `holdEVs()` (brute force; the page's Best hold and the
+test's independent check). Machines + paytables in `tables.js`
+(`TABLE_RULES.videoPoker`), edges in `videoPokerEdge` ([1-4 coins, 5 coins]).
+
+- Owner asked for video poker (2026-12-02). Standard Vegas tables: 8/5 JoB
+  97.2984%, 7/5 Bonus 98.0147%, 9/5 DDB 97.8729% at max coins (perfect play).
+  The enumerator matches those published numbers AND full-pay 9/6 JoB's
+  99.5439% exactly; it fails on any drift. Royal pays `royalMax` (800/coin)
+  at max coins only, so the edge depends on coins.
+- Bet = coins (1-5) x coin size (`denoms`); the rank's table limit caps the
+  total. Online table `vp`: deal `{ bet: { machine, coins, denom } }`, then
+  act `{ held: [5 booleans] }`. The five replacement cards stay in the
+  server's table state and are stripped from every view (`vpRoundView`);
+  offline they sit in `S.vp.round` (the shoe caveat).
+- Page: `VPS()`, `vpDeal()` / `vpDraw()` (animation gate in the click
+  handlers), `vpHeld` UI only. After each hand `vpGrade()` runs `holdEVs`
+  (~0.1s) once the cards land, for the "given up to other holds" stat:
+  display only. `blankVp()` reads `TABLE_RULES` directly because
+  `blankState()` runs before `VP_RULES` exists.
+- No video poker quests: adding quests reshuffles everyone's daily picks.
+
 ## Roulette
 
 `roulette-core.js` (`ROULETTE`): American (0/00) and European (0) wheels.
@@ -440,7 +471,7 @@ Rules in `economy.js` (`ECON.STARS`, `starEvent`, `starsFor`, `recordStars`,
 Owner's request (2026-12-02), modeled loosely on a mobile app's; original rules.
 
 - Back-to-back events on the casino clock, one per game family and stake
-  level (by the round's wager: 1+, 100+, 1,000+). Slots/roulette 30 min, card
+  level (by the round's wager: 1+, 100+, 1,000+). Slots/roulette/video poker 30 min, card
   tables 60. Entry is automatic: every online round counts at settlement.
 - Stars scale with the win (owner's choice): 0-3 by payout / wager against
   per-game `tiers`. Pot = `rate` (1%) of the event's wagers, added by the
@@ -500,7 +531,7 @@ per game with their own limits and rules (done: see "The floor" under Blackjack 
 sound (done: the Home tab, see Sound and celebrations); shared online tables (next). Full notes in the README roadmap. Dealer tipping
 was considered and dropped by the owner.
 
-Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), more slot machines, video poker, baccarat, craps, a vector-art
+Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), more slot machines, baccarat, craps, a vector-art
 visual overhaul, then shared tables.
 Friend lists: still undecided.
 

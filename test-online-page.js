@@ -44,6 +44,8 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; if (fail < 30) console.log('  FAIL ' + m); } };
 const report = (name, before) => console.log(`  ${fail === before ? 'ok  ' : 'FAIL'} ${name}`);
 const tick = async (n = 50) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
+/** Wait for a fresh page to sign in and load the server state. Boot is really async (e.g. SHA-256 via crypto.subtle runs off-thread), so never wait a fixed number of turns: a busy machine made that flaky. */
+const booted = async (P, max = 20000) => { for (let i = 0; i < max && !P.H.online(); i++) await tick(1); await tick(); };
 
 const USER = '11111111-2222-3333-4444-555555555555';
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
@@ -98,7 +100,7 @@ function loadPage(net, storage) {
       addEventListener: () => {}, body: makeEl('body'),
     },
     BJ, ECON: require('./economy.js'), TABLE_RULES: require('./tables.js'), TCP: require('./tcp-core.js'),
-    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'),
+    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'),
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
@@ -107,6 +109,7 @@ function loadPage(net, storage) {
 ;globalThis.__h = { el: (id) => document.getElementById(id), getS: () => S, getON: () => ON, online, TS, bankroll, showGame, bjDeal, bjAct, onToggle, onRescue,
   acctSignOut, econClaimQuest, econClaimAll, econVault, econBuy, econEquip, econSpinClick, econUnclaimed, E,
   TCPS, onTcpDeal, onTcpAct, deal, resolve, getPhase: () => phase, PGS, pgDeal, pgSet, setPgLow: (l) => { pgLow = l; },
+  VPS, vpDeal, vpDraw, setVpHeld: (h) => { vpHeld = h; },
   SLS, slotST, slotPick, onSlotSpin, slotSpin, setAnimUntil: (v) => { animUntil = v; },
   getLB: () => LB, lbLoad, lbCard, RLS, onRlSpin, rlSpin,
   tnSet, tnOn, G, tnLoadBoard, tnClaim, getTNB: () => TNB, tnRender,
@@ -157,7 +160,7 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
 
   console.log('\nsign in');
   let P = loadPage(net, storage);
-  await tick();
+  await booted(P);
   const S0chips = P.H.getS().chips, ledger0 = JSON.stringify(P.H.getS().econ.ledger);
   {
     const f = fail;
@@ -279,7 +282,7 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     const mid = P.H.getON().tcp.round;
     ok(mid && P.H.getPhase() === 'decision', 'hand waiting on play/fold');
     const P2 = loadPage(net, storage);
-    await tick();
+    await booted(P2);
     P2.H.showGame('tcp');
     const r2 = P2.H.getON().tcp.round;
     ok(r2 && JSON.stringify(r2.player) === JSON.stringify(mid.player) && r2.dealer.every(c => c === null), 'reloaded page resumes the same hand, dealer still hidden');
@@ -345,7 +348,7 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     await P.H.pgDeal();
     const mid = P.H.getON().pg.round;
     const P2 = loadPage(net, storage);
-    await tick();
+    await booted(P2);
     P2.H.showGame('pg');
     const r2 = P2.H.getON().pg.round;
     ok(mid && r2 && JSON.stringify(r2.player) === JSON.stringify(mid.player) && r2.dealer.every(c => c === null), 'reloaded page resumes the same hand');
@@ -353,6 +356,55 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     ok(!P2.H.getON().pg.round && net.store.wallets.get(USER).chips === net.store.ledgerSum(USER), 'setting after reload settles; ledger identity');
     P = P2;
     report(`${N} online Pai Gow hands: page and server agree every hand, dealer never in the page early; reload resumes`, f);
+  }
+
+  console.log('\nvideo poker online');
+  {
+    const f = fail, rnd = mulberry32(23), N = Math.max(300, ROUNDS >> 2);
+    const R = require('./tables.js').videoPoker, ids = Object.keys(R.machines);
+    const S0 = P.H.getS().chips, L0 = JSON.stringify(P.H.getS().econ.ledger);
+    P.H.showGame('vp');
+    const T = P.H.VPS();
+    ok(T === P.H.getON().vp, 'video poker uses the online state');
+    for (let i = 0; i < N; i++) {
+      const w = net.store.wallets.get(USER);
+      if (w.chips < 600) {
+        await net.store.commit(USER, w.version, { chips: w.chips + 2000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 2000, kind: 'quests' }] });
+        P.H.getON().wallet.chips = net.store.wallets.get(USER).chips;
+      }
+      T.machine = ids[i % ids.length]; T.coins = 1 + Math.floor(rnd() * 5); T.denom = R.denoms[Math.floor(rnd() * 3)];
+      const before = net.store.wallets.get(USER).chips, rows0 = net.store.ledger.length;
+      await P.H.vpDeal();
+      const r = P.H.getON().vp.round;
+      if (!r) { ok(false, 'online deal refused'); break; }
+      ok(r.hand.length === 5 && !('draws' in r), 'five cards; the replacements never in the page');
+      const held = [0, 1, 2, 3, 4].map(() => rnd() < 0.4);
+      P.H.setVpHeld(held);
+      await P.H.vpDraw();
+      const last = P.H.getON().vp.last, after = net.store.wallets.get(USER).chips;
+      ok(last && !P.H.getON().vp.round && last.final.every((c, k) => !held[k] || c === r.hand[k]), 'drawn: held cards kept');
+      const extra = net.store.ledger.slice(rows0).filter(x => x.account === 'chips' && x.kind !== 'bet' && x.kind !== 'payout').reduce((a, x) => a + x.amount, 0);
+      ok(after - before === last.result.net + extra, `server moved ${after - before}, page shows net ${last.result.net} + grants ${extra}`);
+      ok(P.H.bankroll() === after && after === net.store.ledgerSum(USER), 'page bankroll == server == ledger');
+      ok(P.H.getS().chips === S0, 'browser chips untouched');
+    }
+    ok(T.stats.hands === N, `page stats counted ${T.stats.hands} of ${N} hands`);
+    ok(JSON.stringify(P.H.getS().econ.ledger) === L0, 'browser ledger untouched');
+    ok(!net.responses.some(res => JSON.stringify(res).includes('"draws"')), 'no server response carried the replacement cards');
+    // Reload in the middle of a hand: the server still has it.
+    T.coins = 5; T.denom = 1;
+    await P.H.vpDeal();
+    const mid = P.H.getON().vp.round;
+    const P2 = loadPage(net, storage);
+    await booted(P2);
+    P2.H.showGame('vp');
+    const r2 = P2.H.getON().vp.round;
+    ok(mid && r2 && JSON.stringify(r2.hand) === JSON.stringify(mid.hand), 'reloaded page resumes the same hand');
+    ok(P2.H.VPS().machine === T.machine, 'machine choice survives the reload');
+    await P2.H.vpDraw();
+    ok(!P2.H.getON().vp.round && net.store.wallets.get(USER).chips === net.store.ledgerSum(USER), 'drawing after reload settles; ledger identity');
+    P = P2;
+    report(`${N} online video poker hands: page and server agree every hand, replacements never in the page; reload resumes`, f);
   }
 
   console.log('\nslots online');
@@ -397,7 +449,7 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     ok(!!st.free, 'triggered free spins online');
     const feature = JSON.stringify(st.free);
     const P2 = loadPage(net, storage);
-    await tick();
+    await booted(P2);
     P2.H.showGame('slots');
     ok(P2.H.SLS().machine === 'galleon' && JSON.stringify(P2.H.slotST().free) === feature, 'reloaded page has the same feature, from the server');
     const c0 = net.store.wallets.get(USER).chips;
@@ -456,7 +508,7 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     }
     const wagered = r.wagered, cards = JSON.stringify(r.hands.map(h => h.cards));
     const P2 = loadPage(net, storage);   // same browser, fresh page load
-    await tick();
+    await booted(P2);
     P2.H.showGame('fb');
     const r2 = P2.H.TS().round;
     ok(P2.H.online() && r2 && JSON.stringify(r2.hands.map(h => h.cards)) === cards && r2.wagered === wagered,
@@ -670,7 +722,7 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     P.H.tnSet(false);
     ok(!P.H.tnOn() && P.H.bankroll() === net.store.wallets.get(USER).chips && P.H.TS() === ON.ts.bj && P.el('tnBadge').hidden, 'back to your chips');
     // reload: the entry comes back from the server
-    const P2 = loadPage(net, storage); await tick(200);
+    const P2 = loadPage(net, storage); await booted(P2); await tick(200);
     const ON2 = P2.H.getON();
     ok(ON2.tn.entry.chips === entry().chips && ON2.tn.entry.rounds === entry().rounds && !P2.H.tnOn(), 'a reload restores the entry from the server');
     P2.H.tnSet(true);
