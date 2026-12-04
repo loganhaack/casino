@@ -100,20 +100,32 @@
 
   .card {
     width: 74px; height: 104px; border-radius: 7px;
-    background: #fdfcf7; color: #1a1a1a;
+    background: linear-gradient(160deg, #fffef9 0%, #f3efe2 100%); color: #1a1a1a;
     display: flex; flex-direction: column; justify-content: space-between;
     padding: 7px 8px; font-weight: 650;
-    box-shadow: 0 3px 8px rgba(0,0,0,.4);
+    box-shadow: 0 3px 8px rgba(0,0,0,.4), inset 0 0 0 1px rgba(0,0,0,.07);
     user-select: none;
   }
+  /* The card back: a fine lattice in the shop's two back colours, a white border, a frame line. */
+  :root { --back-paint:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 1px, rgba(255,255,255,0) 1px 7px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.16) 0 1px, rgba(255,255,255,0) 1px 7px),
+    linear-gradient(160deg, var(--back-a), var(--back-b)); }
   .card.red { color: #c0392b; }
   .card .r { font-size: 21px; line-height: 1; }
   /* Suit under the rank in the corner, like a real card, so it stays visible in a fanned hand. */
   .card .r .cs { display: block; font-size: 15px; margin-top: 2px; }
-  .card .s { font-size: 24px; line-height: 1; align-self: flex-end; }
+  /* centre pip; courts get a framed panel; the index repeats upside down in the far corner */
+  .card .s { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 36px; line-height: 1; pointer-events: none; }
+  .card .s.ace { font-size: 48px; }
+  .card .s.court { left: 29%; right: 29%; top: 21%; bottom: 21%; transform: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font: 700 22px/1 Georgia, 'Times New Roman', serif; border: 1.5px solid currentColor; border-radius: 4px;
+    background: linear-gradient(160deg, rgba(232,197,71,.22), rgba(232,197,71,.06)); }
+  .card .s.court small { font-size: 13px; margin-top: 2px; }
+  .card .r2 { position: absolute; right: 8px; bottom: 7px; transform: rotate(180deg); }
   .card.back {
-    background: repeating-linear-gradient(45deg, var(--back-a) 0 6px, var(--back-b) 6px 12px);
-    border: 2px solid #fdfcf7;
+    background: var(--back-paint);
+    border: 2px solid #fdfcf7; box-shadow: 0 3px 8px rgba(0,0,0,.4), inset 0 0 0 3px var(--back-b), inset 0 0 0 4px rgba(255,255,255,.55);
   }
   .card.empty {
     background: transparent; border: 2px dashed rgba(255,255,255,.15); box-shadow: none;
@@ -132,8 +144,8 @@
   }
   .card.flipping::after {
     content: ''; position: absolute; inset: -2px; border-radius: 7px;
-    background: repeating-linear-gradient(45deg, var(--back-a) 0 6px, var(--back-b) 6px 12px);
-    border: 2px solid #fdfcf7;
+    background: var(--back-paint);
+    border: 2px solid #fdfcf7; box-shadow: inset 0 0 0 3px var(--back-b), inset 0 0 0 4px rgba(255,255,255,.55);
     animation: flipBack .34s step-end var(--flip, 0ms) both;
   }
   @keyframes dealIn   { from { opacity: 0; translate: 0 -46px; } to { opacity: 1; translate: 0 0; } }
@@ -152,11 +164,15 @@
     background:
       radial-gradient(circle, var(--c) 0 47%, var(--e) 48% 53%, transparent 54%),
       repeating-conic-gradient(var(--e) 0 12deg, var(--c) 12deg 45deg);
-    box-shadow: 0 1px 0 rgba(0,0,0,.45), 0 2px 3px rgba(0,0,0,.35);
-    border: 1px solid rgba(0,0,0,.4);
+    box-shadow: 0 1px 0 rgba(0,0,0,.45), 0 2px 3px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 1px rgba(0,0,0,.35);
+    border: 1px solid rgba(0,0,0,.4); isolation: isolate;
     display: flex; align-items: center; justify-content: center;
     font: 700 calc(var(--cs) * .3)/1 var(--mono); color: var(--e); letter-spacing: -.04em;
   }
+  .chip::before { content: ''; position: absolute; inset: 19%; border-radius: 50%; z-index: -1;   /* the inlay: a dashed ring and a soft gloss */
+    border: 1px dashed var(--e); opacity: .75;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.28), rgba(255,255,255,0) 60%); }
+  .chip.free::before { display: none; }
   .chip.free { --c: transparent !important; --e: var(--chip) !important; border: 1px dashed var(--chip); box-shadow: none; }
   .stack .n { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); font: 600 10px/1 var(--mono); color: rgba(255,255,255,.6); white-space: nowrap; }
   .pile.counted { padding-bottom: 14px; }
@@ -725,7 +741,8 @@
     .seat-label { margin-bottom: 4px; }
     .cards { min-height: 80px; gap: 8px; }
     .card { width: 56px; height: 80px; padding: 5px 6px; }
-    .card .r { font-size: 17px; } .card .s { font-size: 19px; }
+    .card .r { font-size: 17px; } .card .s { font-size: 27px; } .card .s.ace { font-size: 36px; }
+    .card .s.court { font-size: 16px; } .card .s.court small { font-size: 10px; } .card .r2 { right: 6px; bottom: 5px; }
     .handname { margin-top: 4px; font-size: 12px; min-height: 18px; }
     .bj-hands { min-height: 0; gap: 8px; }
     .bj-hand { padding: 6px 8px 4px; }
@@ -2061,7 +2078,9 @@ function cardEl(c, faceDown, fx) {
   else {
     const s = suitOf(c);
     d.className = 'card' + (s === 1 || s === 2 ? ' red' : '');
-    d.innerHTML = `<div class="r">${RANKS[rankOf(c)]}<span class="cs">${SUITS[s]}</span></div><div class="s">${SUITS[s]}</div>`;
+    const r = RANKS[rankOf(c)], idx = `${r}<span class="cs">${SUITS[s]}</span>`;
+    const mid = r === 'A' ? `<div class="s ace">${SUITS[s]}</div>` : 'JQK'.includes(r) ? `<div class="s court">${r}<small>${SUITS[s]}</small></div>` : `<div class="s">${SUITS[s]}</div>`;
+    d.innerHTML = `<div class="r">${idx}</div>${mid}<div class="r r2" aria-hidden="true">${idx}</div>`;
   }
   if (fx && !ANIM.off) {
     if (fx.deal != null) { d.className += ' dealing'; setVar(d, '--deal', fx.deal); sfx('card', fx.deal); }
@@ -6273,7 +6292,7 @@ function pgCardEl(c, faceDown, fx) {
   if (c !== PAIGOW.JOKER || faceDown) return cardEl(c, faceDown, fx);
   const d = document.createElement('div');
   d.className = 'card joker';
-  d.innerHTML = '<div class="r">JKR<span class="cs">&#9733;</span></div><div class="s">&#9733;</div>';
+  d.innerHTML = '<div class="r">JKR<span class="cs">&#9733;</span></div><div class="s ace">&#9733;</div><div class="r r2" aria-hidden="true">JKR<span class="cs">&#9733;</span></div>';
   if (fx && !ANIM.off) {
     if (fx.deal != null) { d.className += ' dealing'; setVar(d, '--deal', fx.deal); sfx('card', fx.deal); }
     if (fx.flip != null) { d.className += ' flipping'; setVar(d, '--flip', fx.flip); sfx('flip', fx.flip); }

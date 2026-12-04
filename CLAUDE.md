@@ -403,7 +403,12 @@ animation); bet spots are printed outlines. The head of each card table and
 the craps table (`.ft`, `ftRender()` from `showGame`) is the dealer's chip
 tray, the table name and main rule in an arc, and a Min/Max plaque, all read
 from `tables.js` / the floor limits (`FT_INFO`), never typed in. Display
-only; redrawn only when its HTML changes. Felt colours stay a shop cosmetic
+only; redrawn only when its HTML changes. Cards (`cardEl`) carry the index
+in both corners (`.r`, `.r2` upside down), a centre pip (`.s`, `.ace`) or a
+framed court panel; backs paint `--back-paint`, built from the shop's
+`--back-a/b`. Chips: edge spots, a dashed inlay ring and gloss (`.chip::before`).
+Tab icons are one SVG sprite at the top of `<body>` (`gi-<game>`); the map's
+details panel reuses them (`flIcon`). Felt colours stay a shop cosmetic
 (`--felt`); baccarat and craps set their own via `--felt` on their felt.
 
 ## Pai Gow Poker
