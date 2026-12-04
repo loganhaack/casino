@@ -290,8 +290,10 @@ strips, paytables, lines, feature) plus the spin (`play()`) and the pay
 (`payOf()` / `wins()`). `slots-art.js` is presentation only: inline-SVG
 symbols drawn via one hidden sprite, plus one themed scene per machine
 (`SLOT_ART.scene(id)`, no filters) behind the arched marquee and on its
-lobby tile. The cabinet (`.sl-stage`: wall glow, carpet, LED side strips,
-glass sheen, button panel, coin tray) is CSS only. A new machine needs a
+lobby tile. The cabinet (`.sl-stage`: wall glow, floor shadow, arched marquee of fixed
+shape 400:118 so the art crops the same everywhere, glass sheen, button
+panel, coin tray) is CSS only. Keep scene detail at the edges, clear of
+the title (the owner found art under the words looked off). A new machine needs a
 scene, or its topper is just its `--marq` gradient.
 
 - **A spin is one stop per reel, uniform over that reel's virtual stops**
