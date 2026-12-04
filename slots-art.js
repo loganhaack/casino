@@ -446,19 +446,19 @@
       <path d="M0 112 Q30 104 60 112 T120 112 T180 112 T240 112 T300 112 T360 112 T420 112 V140 H0 Z" fill="url(#sc-wave2)"/>
       <path d="M300 96 Q330 92 360 96 M240 108 Q262 104 284 108 M30 116 Q52 112 74 116" stroke="#fffbe6" stroke-width="1.5" opacity=".45" fill="none"/>`,
     lantern: `<rect width="400" height="140" fill="url(#sc-dusk)"/>${dots(30, 11, 0, 0, 400, 70, 0.9, '#ffe7c2')}
-      ${burst(200, 42, 26, '#ff5edb')}${burst(130, 84, 15, '#ffd23b')}${burst(286, 80, 17, '#3bd2ff')}
+      ${burst(22, 100, 15, '#ff5edb')}${burst(380, 102, 14, '#ffd23b')}${burst(214, 16, 12, '#3bd2ff')}
       ${[[30, 26], [80, 36], [132, 30], [268, 32], [318, 22], [366, 34]].map(([x, y]) => `<line x1="${x}" y1="0" x2="${x}" y2="${y - 12}" stroke="#2a0510" stroke-width="1.2"/>` + lantern(x, y, 0.9)).join('')}
       <g fill="#16020c"><path d="M120 140 V118 H280 V140 Z"/><path d="M100 120 Q200 96 300 120 Z"/><path d="M150 104 Q200 88 250 104 Z"/><rect x="160" y="102" width="80" height="8"/></g>
       <path d="M100 120 Q200 96 300 120" stroke="#e0b43a" stroke-width="2" fill="none"/>`,
     forge: `<rect width="400" height="140" fill="url(#sc-lavasky)"/>
       <path d="M0 140 L0 92 L46 62 L80 84 L130 40 L172 78 L200 66 L238 88 L282 36 L330 80 L370 58 L400 76 V140 Z" fill="#150605"/>
       <path d="M0 124 Q60 112 120 122 T240 120 T400 118 V132 Q300 128 200 134 T0 136 Z" fill="url(#sc-lavariver)" opacity=".9"/>
-      <g fill="#0a0303"><path d="M166 100 H238 Q232 108 222 110 H214 L218 124 H186 L190 110 H178 Q170 106 166 100 Z"/><rect x="180" y="124" width="44" height="6"/></g>
+      <g fill="#0a0303" transform="translate(150 2)"><path d="M166 100 H238 Q232 108 222 110 H214 L218 124 H186 L190 110 H178 Q170 106 166 100 Z"/><rect x="180" y="124" width="44" height="6"/></g>
       ${dots(40, 23, 60, 10, 280, 100, 1.3, '#ffb020')}`,
     diner: `<rect width="400" height="140" fill="url(#sc-neonsky)"/>${dots(25, 31, 0, 0, 400, 60, 0.8, '#ffe6fb')}
       <path d="M352 20 A14 14 0 1 0 366 38 A11 11 0 1 1 352 20 Z" fill="#ffe6fb"/>
-      ${[0, 1, 2].map(i => `<path d="M0 ${70 + i * 7} H400" stroke="${['#ff4fd8', '#29d3ff', '#ffd23b'][i]}" stroke-width="2.5" opacity=".8"/>`).join('')}
-      <g>${Array.from({ length: 4 }, (_, r) => {
+      ${[0, 1, 2].map(i => `<path d="M0 ${28 + i * 3.5} H400" stroke="${['#ff4fd8', '#29d3ff', '#ffd23b'][i]}" stroke-width="1.6" opacity=".8"/>`).join('')}
+      <g transform="translate(0 10)"><g>${Array.from({ length: 4 }, (_, r) => {
         const y0 = 92 + r * 12, y1 = y0 + 12, w0 = 40 + r * 18, w1 = w0 + 18;
         return Array.from({ length: 20 }, (_, c) => {
           const x = c - 10;
@@ -468,15 +468,15 @@
       }).join('')}</g>
       <rect x="0" y="90" width="400" height="2" fill="#ff4fd8"/>
       <g fill="#0a0314">${[70, 130, 270, 330].map(x => `<rect x="${x - 2}" y="98" width="4" height="30"/><ellipse cx="${x}" cy="96" rx="13" ry="4"/><ellipse cx="${x}" cy="128" rx="9" ry="2.5"/>`).join('')}</g>
-      ${[70, 130, 270, 330].map(x => `<ellipse cx="${x}" cy="95" rx="13" ry="3" fill="none" stroke="#ff4fd8" stroke-width="1.2"/>`).join('')}`,
+      ${[70, 130, 270, 330].map(x => `<ellipse cx="${x}" cy="95" rx="13" ry="3" fill="none" stroke="#ff4fd8" stroke-width="1.2"/>`).join('')}</g>`,
     starfall: `<rect width="400" height="140" fill="url(#sc-deep)"/><path d="M0 120 L400 0 V40 L0 140 Z" fill="url(#sc-band)"/>
       ${dots(110, 47, 0, 0, 400, 120, 1.2, '#fff')}
       <path d="M60 28 L150 54" stroke="url(#sc-tail)" stroke-width="3" stroke-linecap="round"/><circle cx="150" cy="54" r="3.5" fill="#fff"/>
       <path d="M250 12 L300 26" stroke="url(#sc-tail)" stroke-width="2" stroke-linecap="round"/><circle cx="300" cy="26" r="2.2" fill="#fff"/>
       <path d="M0 140 Q120 108 200 116 T400 112 V140 Z" fill="#030716"/>
-      <g fill="#060c22"><rect x="282" y="94" width="56" height="26"/><path d="M280 96 A30 30 0 0 1 340 96 Z"/></g>
-      <path d="M306 68 L314 68 L314 96 L306 96 Z" fill="#c79a3b" opacity=".85"/><path d="M310 74 L336 54" stroke="#9aa4b2" stroke-width="5" stroke-linecap="round"/>
-      <rect x="296" y="104" width="6" height="8" fill="#ffd23b" opacity=".85"/><rect x="318" y="104" width="6" height="8" fill="#ffd23b" opacity=".85"/>`,
+      <g fill="#060c22"><rect x="336" y="100" width="50" height="24"/><path d="M334 102 A27 27 0 0 1 388 102 Z"/></g>
+      <path d="M357 78 L365 78 L365 102 L357 102 Z" fill="#c79a3b" opacity=".7"/><path d="M361 84 L384 66" stroke="#9aa4b2" stroke-width="4.5" stroke-linecap="round"/>
+      <rect x="346" y="108" width="5" height="7" fill="#ffd23b" opacity=".7"/><rect x="371" y="108" width="5" height="7" fill="#ffd23b" opacity=".7"/>`,
   };
 
   /* -------------------------------------------------------- sprite -- */
