@@ -178,6 +178,46 @@
     // Exact, from enumerate-baccarat.js (every card sequence of the 8-deck shoe).
     baccaratEdge: { player: 0.0123508, banker: 0.0105791, tie: 0.1435963, playerPair: 0.1036145, bankerPair: 0.1036145 },
 
+    // Craps, played by craps-core.js. pays: [to win, per]. Odds pay true odds
+    // (no edge): take up to oddsMax x the line bet (3-4-5x), lay up to layMax x.
+    // Change any of these and re-run
+    //   node enumerate-craps.js && node test-craps.js
+    // and update the edges below.
+    craps: {
+      oddsMax: { 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3 },
+      layMax: 6,
+      bets: {
+        pass:     { name: 'Pass Line',   min: 5, step: 5, pays: [1, 1] },
+        dp:       { name: "Don't Pass",  min: 5, step: 5, pays: [1, 1] },
+        come:     { name: 'Come',        min: 5, step: 5, pays: [1, 1] },
+        dc:       { name: "Don't Come",  min: 5, step: 5, pays: [1, 1] },
+        place4:   { name: 'Place 4',     min: 5, step: 5, pays: [9, 5] },
+        place5:   { name: 'Place 5',     min: 5, step: 5, pays: [7, 5] },
+        place6:   { name: 'Place 6',     min: 6, step: 6, pays: [7, 6] },
+        place8:   { name: 'Place 8',     min: 6, step: 6, pays: [7, 6] },
+        place9:   { name: 'Place 9',     min: 5, step: 5, pays: [7, 5] },
+        place10:  { name: 'Place 10',    min: 5, step: 5, pays: [9, 5] },
+        hard4:    { name: 'Hard 4',      min: 1, step: 1, pays: [7, 1] },
+        hard6:    { name: 'Hard 6',      min: 1, step: 1, pays: [9, 1] },
+        hard8:    { name: 'Hard 8',      min: 1, step: 1, pays: [9, 1] },
+        hard10:   { name: 'Hard 10',     min: 1, step: 1, pays: [7, 1] },
+        field:    { name: 'Field',       min: 5, step: 1, pays: [1, 1], pays2: [2, 1], pays12: [3, 1] },
+        any7:     { name: 'Any Seven',   min: 1, step: 1, pays: [4, 1] },
+        anyCraps: { name: 'Any Craps',   min: 1, step: 1, pays: [7, 1] },
+        yo:       { name: 'Yo (11)',     min: 1, step: 1, pays: [15, 1] },
+        aces:     { name: 'Aces (2)',    min: 1, step: 1, pays: [30, 1] },
+        aceDeuce: { name: 'Ace-Deuce (3)', min: 1, step: 1, pays: [15, 1] },
+        boxcars:  { name: 'Boxcars (12)', min: 1, step: 1, pays: [30, 1] },
+      },
+    },
+    // Exact, per bet made (a push counts as a bet), from enumerate-craps.js.
+    crapsEdge: {
+      pass: 0.0141414, dp: 0.0136364, come: 0.0141414, dc: 0.0136364,
+      place4: 0.0666667, place5: 0.04, place6: 0.0151515, place8: 0.0151515, place9: 0.04, place10: 0.0666667,
+      hard4: 0.1111111, hard6: 0.0909091, hard8: 0.0909091, hard10: 0.1111111,
+      field: 0.0277778, any7: 0.1666667, anyCraps: 0.1111111, yo: 0.1111111, aces: 0.1388889, aceDeuce: 0.1111111, boxcars: 0.1388889,
+    },
+
     // Opening balance: offline (a new save) and online (a new server wallet).
     startingChips: 1000,
   };

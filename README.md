@@ -33,6 +33,9 @@ which means you can verify it exactly rather than estimate it.
 | `baccarat-core.js` | Baccarat (punto banco): the shoe, the drawing rules, settlement. Loaded by the game, the harnesses and the server. |
 | `enumerate-baccarat.js` | Every card sequence of the 8-deck shoe through the game's own play() and settle(); checked against published figures. |
 | `test-baccarat.js` | Tableau vs an independent chart, stacked shoes, settlement, 2M simulated hands vs exact, real page accounting. |
+| `craps-core.js` | Craps: the dice, every bet on the layout, the roll that pays it. Loaded by the game, the harnesses and the server. |
+| `enumerate-craps.js` | Every bet solved exactly through the game's own roll() (a Markov chain over table states, all 36 rolls); checked against published edges, odds checked edge-free. |
+| `test-craps.js` | roll() vs an independent rule table, layout rules, dice chi-square, millions of simulated rolls vs exact, real page accounting. |
 | `test-video-poker.js` | Evaluator vs a plain one on every hand, brute-force holds vs the enumerator, simulated perfect play, real page accounting. |
 
 ## Running it
@@ -104,6 +107,29 @@ wins 45.8597%, Player 44.6247%, Tie 9.5156%.
 | Player | 1 to 1 | 1.2351% |
 | Tie | 8 to 1 | 14.3596% |
 | Player Pair / Banker Pair | 11 to 1 | 10.3614% |
+
+## Craps: verified numbers
+
+`enumerate-craps.js` puts each bet alone on the table and follows it through
+`craps-core.js`'s own `roll()`, over every table state it can reach and all 36
+rolls, solving the chain exactly. Every edge matches the published one, and
+every odds bet (take and lay, line and come, every point) returns exactly its
+stake. Edges are per bet made (a push counts as a bet).
+
+| Bet | Pays | House edge (exact) |
+|---|---|---|
+| Pass Line / Come | 1 to 1 | 1.4141% |
+| Don't Pass / Don't Come | 1 to 1, 12 pushes | 1.3636% |
+| Odds (3-4-5x take, 6x lay) | true odds | 0% |
+| Place 6 / 8 | 7 to 6 | 1.5152% |
+| Place 5 / 9 | 7 to 5 | 4.0000% |
+| Place 4 / 10 | 9 to 5 | 6.6667% |
+| Field (2 pays double, 12 triple) | 1 to 1 | 2.7778% |
+| Hard 6 / 8 | 9 to 1 | 9.0909% |
+| Hard 4 / 10 | 7 to 1 | 11.1111% |
+| Any Craps, Yo, Ace-Deuce | 7, 15, 15 to 1 | 11.1111% |
+| Aces, Boxcars | 30 to 1 | 13.8889% |
+| Any Seven | 4 to 1 | 16.6667% |
 
 ## Video poker: verified numbers
 
@@ -277,6 +303,15 @@ through saving (the vault), not handouts. Never through odds.
       reel strips, free spins, online and offline.
 - [x] Linked progressive jackpots (Mini/Minor must-hit-by with published
       SHA-256 commitments, Major/Grand mystery), big-hit popups, sound.
+
+### Craps (done)
+
+A full layout: Pass and Don't Pass, Come and Don't Come, odds (3-4-5x take,
+6x lay), place bets, the field, hardways and the one-roll props. Chips stay on
+the layout between rolls; winning bets go back up for the next roll and
+anything that may come down can be taken down. Its own Craps pit on the map
+(the slot floor now runs the whole right side, with room for more machines).
+Online and offline; 30-minute star events.
 
 ### Baccarat (done)
 

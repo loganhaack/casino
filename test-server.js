@@ -31,6 +31,7 @@ const TCP = require('./tcp-core.js');
 const PAIGOW = require('./paigow-core.js');
 const VPOKER = require('./video-poker-core.js');
 const BACCARAT = require('./baccarat-core.js');
+const CRAPS = require('./craps-core.js');
 const SLOTS = require('./slots-core.js');
 const JACKPOT = require('./jackpot.js');
 const ROULETTE = require('./roulette-core.js');
@@ -935,6 +936,144 @@ async function main() {
     report('300 hands: same cards and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
   }
 
+  section('craps');
+  {
+    const f = fail, st = memStore();
+    await PLAY.handle(st, 'u', { op: 'state' });
+    const roll = (bets, o) => PLAY.handle(st, 'u', Object.assign({ op: 'deal', table: 'cr', seq: 0, bets }, o || {}));
+    const cases = [
+      [{ pass: 7 }, 'bad_bet'], [{}, 'bad_bet'], [{ come: 5 }, 'bad_bet'], [{ passOdds: 10 }, 'bad_bet'], [{ place6: 10 }, 'bad_bet'],
+      [{ foo: 5 }, 'bad_bet'], [{ pass: '10' }, 'bad_bet'], [{ come6: 10 }, 'bad_bet'], [[10], 'bad_request'], [null, 'bad_request'],
+      [{ place6: 600 }, 'over_limit'], [{ pass: 500, place4: 500, field: 5 }, 'not_enough_chips'],
+    ];
+    for (const [b, code] of cases) {
+      const r = await roll(b);
+      ok(!r.ok && r.error === code, `cr roll ${JSON.stringify(b)} should be ${code}, got ${r.error}`);
+    }
+    ok(st.ledger.length === 1 && st.wallets.get('u').chips === 1000, 'refused requests wrote nothing');
+    const r = await roll({ pass: 10, field: 5 });
+    ok(r.ok && r.view.last && r.view.last.dice.length === 2 && r.view.recent.length === 1, 'one request rolls the dice');
+    const L = r.view.last;
+    ok(st.wallets.get('u').chips === 1000 - 15 + L.returned && st.wallets.get('u').chips === st.ledgerSum('u'), 'paid through the ledger');
+    ok(!('refs' in r.view) && !JSON.stringify(r.view).includes('cr:'), 'ledger refs stay server-side');
+    ok((await roll({ pass: 10 })).error === 'stale', 'a stale seq is refused');
+    report('validation, table limit, chips, one request a roll', f);
+  }
+  {
+    // take-downs: act sets the layout without rolling; chips come back on the stack's own ref
+    const f = fail, st = memStore(), ri = seededInt(77);
+    await PLAY.handle(st, 'u', { op: 'state' });
+    let seq = 0, r, guard = 0;
+    do {   // roll until a point is on, with a place bet and a hardway up
+      const v = r ? r.view : { point: null, bets: {} };
+      const want = Object.assign({}, v.bets, v.point === null ? { pass: 10 } : {}, { place8: 12, hard10: 2 });
+      r = await PLAY.handle(st, 'u', { op: 'deal', table: 'cr', seq, bets: want }, { randInt: ri });
+      seq = r.view.seq;
+    } while (r.ok && (r.view.point === null || !r.view.bets.pass || !r.view.bets.place8) && guard++ < 200);
+    ok(r.ok && r.view.point && r.view.bets.pass === 10 && r.view.bets.place8 === 12, 'a point on, a pass bet and a place bet up');
+    const w0 = st.wallets.get('u').chips, keep = { pass: 10 };
+    let bad = await PLAY.handle(st, 'u', { op: 'act', table: 'cr', seq, bets: {} });
+    ok(!bad.ok && bad.error === 'bad_bet', 'the pass line can\'t come down with a point on');
+    const t = await PLAY.handle(st, 'u', { op: 'act', table: 'cr', seq, bets: keep });
+    const back = (r.view.bets.place8 || 0) + (r.view.bets.hard10 || 0);
+    ok(t.ok && JSON.stringify(t.view.bets) === JSON.stringify(keep) && st.wallets.get('u').chips === w0 + back, 'take down: the place bet and hardway come back');
+    ok(t.view.point === r.view.point && t.view.rounds === r.view.rounds, 'a take-down rolls nothing');
+    const refs = new Map();
+    for (const x of st.ledger.filter(x => x.user === 'u' && x.table_id === 'cr')) refs.set(x.ref, (refs.get(x.ref) || 0) + x.amount);
+    const tbl = st.tables.get('u/cr').cr;
+    ok(Object.keys(tbl.refs).length === 1 && refs.get(tbl.refs.pass) === -10, 'the pass bet still owns its ref; nothing else is open');
+    bad = await PLAY.handle(st, 'u', { op: 'act', table: 'cr', seq: t.view.seq, bets: { pass: 10, passOdds: 31 } });
+    ok(!bad.ok && bad.error === 'bad_bet', 'odds must be in their steps and under the maximum (31 is neither on any point)');
+    report('take-downs: only what may come down, on its own ref, nothing rolled', f);
+  }
+  {
+    const f = fail, st = memStore(), rnd = mulberry32(43), randInt = seededInt(6262);
+    const N = Math.max(4000, ROUNDS), R = TABLE_RULES.craps;
+    let seq = 0, net = 0, view = { point: null, bets: {} }, downs = 0;
+    await PLAY.handle(st, 'p', { op: 'state' });
+    for (let i = 0; i < N; i++) {
+      const w = st.wallets.get('p');
+      if (w.chips < 800) await st.commit('p', w.version, { chips: w.chips + 5000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 5000, kind: 'quests' }] });
+      // a legal layout from the table: line or come, odds, a few others
+      const want = Object.assign({}, view.bets);
+      if (view.point === null) { if (rnd() < 0.7) want[rnd() < 0.7 ? 'pass' : 'dp'] = 10; }
+      else {
+        if (want.pass && rnd() < 0.6) want.passOdds = R.oddsMax[view.point] * want.pass;
+        if (want.dp && rnd() < 0.6) want.dpOdds = 60 - 60 % CRAPS.stepFor(CRAPS.LAY[view.point]);
+        if (rnd() < 0.4) want[rnd() < 0.7 ? 'come' : 'dc'] = 5;
+      }
+      for (const n of CRAPS.POINTS) if (want['come' + n] && rnd() < 0.5) want['comeOdds' + n] = 10 - 10 % CRAPS.stepFor(CRAPS.TAKE[n]);
+      for (const k of ['place6', 'place5', 'hard8', 'field', 'yo', 'any7']) if (rnd() < 0.15) want[k] = R.bets[k].min * (1 + Math.floor(rnd() * 3));
+      for (const k of Object.keys(want)) if (!/^(come|dc)\d/.test(k) && !((k === 'pass' || k === 'dp') && view.point) && rnd() < 0.05) delete want[k];
+      for (const k of Object.keys(want)) if (CRAPS.isOdds(k)) { const o = CRAPS.oddsBase(k, view.point); if (!o.n || !want[o.base]) delete want[k]; }
+      if (!CRAPS.sum(CRAPS.clean(want))) want.field = 5;
+      if (rnd() < 0.03) {   // a take-down instead of a roll
+        const keep = {};
+        for (const k of Object.keys(view.bets)) if (/^(come|dc)\d/.test(k) || ((k === 'pass' || k === 'dp') && view.point)) keep[k] = view.bets[k];
+        const c0 = st.wallets.get('p').chips;
+        const r = await PLAY.handle(st, 'p', { op: 'act', table: 'cr', seq, bets: keep });
+        if (!r.ok) { ok(false, 'cr take-down refused: ' + r.message); break; }
+        ok(st.wallets.get('p').chips === c0 + CRAPS.sum(view.bets) - CRAPS.sum(keep), 'take-down returns exactly what came down');
+        seq = r.view.seq; view = r.view; downs++;
+        continue;
+      }
+      const before = { point: view.point, bets: view.bets };
+      const r = await PLAY.handle(st, 'p', { op: 'deal', table: 'cr', seq, bets: want }, { randInt });
+      if (!r.ok) { ok(false, `cr roll refused: ${r.message} ${JSON.stringify(want)} on ${JSON.stringify(before)}`); break; }
+      checkView(r, 'craps');
+      seq = r.view.seq; view = r.view;
+      const L = r.view.last;
+      const again = CRAPS.roll({ point: before.point, bets: CRAPS.clean(want) }, L.dice, R);
+      ok(JSON.stringify(again.results) === JSON.stringify(L.results) && again.point === view.point &&
+         JSON.stringify(again.bets) === JSON.stringify(view.bets) && again.net === L.net, 'server result == CRAPS.roll on the same dice');
+      net += L.net;
+      const wc = st.wallets.get('p').chips;
+      ok(wc === st.ledgerSum('p'), 'chips == sum(ledger)');
+      const grants = st.ledger.filter(x => x.user === 'p' && x.account === 'chips' && !['opening', 'bet', 'payout'].includes(x.kind)).reduce((a, x) => a + x.amount, 0);
+      ok(wc + CRAPS.sum(view.bets) === TABLE_RULES.startingChips + grants + net, 'chips + layout == opening + grants + game net');
+      if (fail - f > 20) break;
+    }
+    // every stack's rows: settled stacks net to their bets' results; open stacks hold exactly what's on the table
+    const tbl = st.tables.get('p/cr').cr, rows = new Map();
+    for (const x of st.ledger.filter(x => x.user === 'p' && x.table_id === 'cr')) rows.set(x.ref, (rows.get(x.ref) || 0) + x.amount);
+    ok(Object.entries(tbl.refs).every(([k, ref]) => rows.get(ref) <= -tbl.bets[k] || /^(come|dc)\d/.test(k)), 'an open stack has at least its chips down');
+    const games = [...rows.values()].reduce((a, x) => a + x, 0);
+    ok(games + CRAPS.sum(view.bets) === net, 'cr bet + payout rows + layout == sum of roll nets');
+    ok(new Set(Object.values(tbl.refs)).size === Object.keys(tbl.refs).length, 'every stack on the table has its own ref');
+    report(`fuzz: ${N} requests (${downs} take-downs), ledger identity every request, result == CRAPS.roll`, f);
+  }
+  {
+    const f = fail, R = TABLE_RULES.craps;
+    const next = (v) => Object.assign({}, v.bets, v.point === null ? { pass: 5 } : {}, { field: 5 });
+    async function serverRolls(xp, chips) {
+      const st = memStore();
+      await PLAY.handle(st, 'u', { op: 'state' });
+      const w = st.wallets.get('u');
+      await st.commit('u', w.version, { chips, vault: 0, econ: Object.assign(w.econ, { xp }), ledger: chips !== w.chips ? [{ account: 'chips', amount: chips - w.chips, kind: 'quests' }] : [] });
+      const ri = seededInt(9191), out = [];
+      let seq = 0, v = { point: null, bets: {} };
+      for (let i = 0; i < 300; i++) {
+        const r = await PLAY.handle(st, 'u', { op: 'deal', table: 'cr', seq, bets: next(v) }, { randInt: ri });
+        seq = r.view.seq; v = r.view;
+        out.push(JSON.stringify([r.view.last.dice, r.view.last.net]));
+        const w2 = st.wallets.get('u');
+        if (w2.chips < 200) await st.commit('u', w2.version, { chips: w2.chips + 1000, vault: 0, econ: w2.econ, ledger: [{ account: 'chips', amount: 1000, kind: 'quests' }] });
+      }
+      return out;
+    }
+    const ri = seededInt(9191), direct = [];
+    let s = { point: null, bets: {} };
+    for (let i = 0; i < 300; i++) {
+      const res = CRAPS.roll({ point: s.point, bets: next(s) }, CRAPS.dice(ri), R);
+      direct.push(JSON.stringify([res.dice, res.net]));
+      s = { point: res.point, bets: res.bets };
+    }
+    const lv1 = await serverRolls(0, 1000), diamond = await serverRolls(500000, 200000);
+    ok(lv1.every((x, i) => x === direct[i]), 'server rolls identical to CRAPS.dice + roll driven directly');
+    ok(lv1.every((x, i) => x === diamond[i]), 'Lv1 with 1,000 and Diamond with 200,000 got different rolls');
+    report('300 rolls: same dice and nets as the page\'s code path; Lv1 vs Diamond identical (hard rule 2)', f);
+  }
+
   section('video poker');
   {
     const f = fail, st = memStore();
@@ -1355,6 +1494,9 @@ async function main() {
       r = await PLAY.handle(st, 'u', { op: 'deal', table: 'slot_galleon', seq: 0, level: 5, tourney: WEEK }, { now: () => WED, randInt: ri });
       ok(r.ok && r.tourney.chips === e.chips - r.view.last.cost + r.view.last.win, 'slots on the stack');
       ok(JSON.stringify(st.jp) === pool0 && !('jackpot' in r) && r.view.last.jackpots.length === 0, 'tournament spins never touch the jackpot pool');
+      e = r.tourney;
+      r = await PLAY.handle(st, 'u', { op: 'deal', table: 'cr', seq: 0, bets: { pass: 10, field: 5 }, tourney: WEEK }, { now: () => WED, randInt: ri });
+      ok(r.ok && r.tourney.chips === e.chips - 15 + r.view.last.returned && r.tourney.rounds === e.rounds + 1, 'craps on the stack');
       const w1 = st.wallets.get('u');
       ok(w1.chips === w0.chips && w1.vault === w0.vault && (w1.econ.xp || 0) === (w0.econ.xp || 0), 'wallet chips, vault and XP untouched by tournament play');
       ok(st.ledger.length === rows0, 'no ledger rows from tournament play');

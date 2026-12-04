@@ -283,8 +283,8 @@
   [hidden] { display: none !important; }
 
   .tabs .short { display: none; }
-  .tabs { gap: 5px; }
-  .tabs button { padding: 7px 11px; }
+  .tabs { gap: 5px; flex-wrap: wrap; min-width: 0; }   /* a game per tab: two rows on a desktop once they no longer fit in one */
+  .tabs button { padding: 7px 11px; white-space: nowrap; }
   .hdr-end { display: flex; align-items: center; gap: 10px; }
 
   /* ---------- notifications ---------- */
@@ -395,6 +395,67 @@
   .pg-tag:empty { display: none; }
   .pg-tag { font: 700 10px var(--mono); padding: 1px 5px; border-radius: 4px; margin-left: 4px; text-transform: none; letter-spacing: 0; }
   .pg-tag.win { background: rgba(111,208,140,.2); color: #6fd08c; } .pg-tag.lost { background: rgba(240,122,106,.18); color: #f07a6a; }
+  /* ---------- craps ---------- */
+  .cr-felt { background: radial-gradient(ellipse at 50% 0%, #1f6e4a 0%, #0f3d29 100%); }
+  .cr-top { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; margin-bottom: 10px; }
+  .cr-dice { display: flex; gap: 10px; }
+  .cr-die { width: 46px; height: 46px; border-radius: 9px; background: linear-gradient(145deg, #e43a3a, #a51818);
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.25), 0 3px 8px rgba(0,0,0,.5);
+    display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 6px; box-sizing: border-box; }
+  .cr-die i { width: 8px; height: 8px; border-radius: 50%; background: #fff; place-self: center; visibility: hidden; }
+  .cr-die i.on { visibility: visible; }
+  .cr-die.blank { opacity: .35; }
+  .cr-die.tumble { animation: crTumble var(--tumble, 650ms) cubic-bezier(.2,.7,.3,1); }
+  .cr-die.tumble + .cr-die.tumble { animation-delay: 40ms; }
+  @keyframes crTumble { 0% { transform: translate(-110px, -26px) rotate(-560deg); opacity: .2; } 70% { transform: translate(6px, 2px) rotate(14deg); opacity: 1; } 100% { transform: none; } }
+  .cr-point { font: 600 14px var(--mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cr-puck { display: inline-block; min-width: 38px; padding: 7px 4px; border-radius: 50%; text-align: center; font: 800 11px var(--mono); }
+  .cr-puck.off { background: #111; color: #fff; border: 2px solid #777; }
+  .cr-puck.on { background: #fff; color: #111; border: 2px solid #e8c547; }
+  .cr-recent { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .cr-recent span { min-width: 24px; padding: 2px 4px; border-radius: 5px; text-align: center; font: 700 12px var(--mono); background: rgba(0,0,0,.35); color: #fff; }
+  .cr-recent span.seven { background: #a8141b; }
+  .cr-recent span:last-child { outline: 2px solid #e8c547; }
+  .cr-totv { font: 700 20px var(--mono); text-align: right; }
+  .cr-board { display: grid; gap: 6px; user-select: none; }
+  .cr-spot { position: relative; font: inherit; color: #f4efe2; background: rgba(0,0,0,.18); border: 2px solid rgba(255,255,255,.55); border-radius: 8px;
+    padding: 6px 4px; min-height: 46px; cursor: pointer; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .cr-spot:hover:not(.locked) { background: rgba(255,255,255,.08); }
+  .cr-spot.locked { cursor: default; border-style: dashed; border-color: rgba(255,255,255,.3); }
+  .cr-spot b { font: 800 13px/1.1 var(--mono); letter-spacing: .05em; }
+  .cr-spot small { font-size: 10.5px; color: rgba(244,239,226,.75); }
+  .cr-spot.won { box-shadow: 0 0 0 3px #ffe066, 0 0 16px rgba(255,210,59,.6); }
+  .cr-spot.lost { border-color: rgba(255,110,110,.75); box-shadow: inset 0 0 0 1px rgba(255,110,110,.35); }
+  .cr-chip { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 3px; box-sizing: border-box; border-radius: 14px; font: 800 10.5px var(--mono);
+    color: var(--ce, #fff); background: var(--cc, #1e6fe3); border: 2px dashed var(--ce, #fff); box-shadow: 0 2px 0 #000; }
+  .cr-chip.pend { opacity: .8; outline: 2px dotted #ffe066; outline-offset: 1px; }
+  .cr-nums { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .cr-num { display: flex; flex-direction: column; gap: 4px; }
+  .cr-nh { font: 800 22px/1.1 var(--mono); text-align: center; color: #f4efe2; border: 2px solid rgba(255,255,255,.55); border-radius: 8px; padding: 5px 0; position: relative; }
+  .cr-num.on .cr-nh { border-color: #e8c547; box-shadow: 0 0 12px rgba(232,197,71,.45); }
+  .cr-nh .cr-puck { position: absolute; top: -9px; right: -5px; min-width: 24px; padding: 5px 2px; font-size: 9px; }
+  .cr-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .cr-sub .cr-spot { min-height: 36px; padding: 3px 2px; }
+  .cr-row2 { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; }
+  .cr-row3 { display: grid; grid-template-columns: 1fr 1.5fr 2fr; gap: 6px; }
+  .cr-pair { display: grid; grid-template-columns: 2fr 1fr; gap: 4px; }
+  .cr-pass b { color: #fff; font-size: 15px; }
+  .cr-field b { color: #ffe066; }
+  .cr-props { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .cr-props .cr-spot { border-color: rgba(255,170,170,.6); }
+  .cr-pips { display: inline-flex; gap: 2px; }
+  .cr-pips i { width: 13px; height: 13px; border-radius: 3px; background: #c8262a; font: 700 9px/13px var(--mono); color: #fff; font-style: normal; }
+  #crRemove.on { background: #a83f3f; color: #fff; }
+  @media (max-width: 620px) {
+    .cr-nums { grid-template-columns: repeat(3, 1fr); }
+    .cr-row3 { grid-template-columns: 1fr 1fr; }
+    .cr-row3 > :last-child { grid-column: 1 / -1; }
+    .cr-props { grid-template-columns: repeat(3, 1fr); }
+    .cr-die { width: 38px; height: 38px; padding: 5px; } .cr-die i { width: 6px; height: 6px; }
+    .cr-top { grid-template-columns: auto 1fr; } .cr-top > :last-child { grid-column: 1 / -1; }
+    .cr-totv { text-align: left; }
+  }
+
   /* ---------- baccarat ---------- */
   .bc-felt { background: radial-gradient(ellipse at 50% 0%, #2b6a4f 0%, #123a2b 100%); }
   .bc-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -940,6 +1001,7 @@
       <button data-game="bj">Blackjack</button>
       <button data-game="pg">Pai Gow</button>
       <button data-game="bc">Baccarat</button>
+      <button data-game="cr">Craps</button>
       <button data-game="vp"><span class="long">Video Poker</span><span class="short">V. Poker</span></button>
       <button data-game="fb">Free Bet</button>
       <button data-game="roulette">Roulette</button>
@@ -1411,6 +1473,34 @@
   <div class="panel" style="margin-top:14px"><h3>Rules and odds</h3><div id="bcRules" class="pg-rules"></div></div>
   </section>
 
+  <!-- ===================== CRAPS ===================== -->
+  <section id="game-cr" hidden>
+  <div class="felt cr-felt">
+    <div class="cr-top">
+      <div class="cr-dice"><div class="cr-die blank" id="crD1"></div><div class="cr-die blank" id="crD2"></div></div>
+      <div>
+        <div class="cr-point"><span class="cr-puck off" id="crPuck">OFF</span><span id="crPointTxt">Come-out roll</span></div>
+        <div class="cr-recent" id="crRecent"></div>
+      </div>
+      <div><div class="sub">On the layout</div><div class="cr-totv" id="crTotal">0</div><div class="sub" id="crPending"></div></div>
+    </div>
+    <div class="cr-board" id="crBoard"></div>
+    <div class="rl-chips" id="crChips"></div>
+    <div class="actions">
+      <button id="crRemove" class="ghost">Remove</button>
+      <button id="crClear" class="ghost">Clear</button>
+      <button id="crDown" class="ghost">Take down</button>
+      <button id="crRoll">Roll</button>
+    </div>
+    <div class="msg" id="crMsg">Come-out roll: bet the Pass Line (or Don't Pass), then roll.</div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>Session &mdash; observed vs. exact</h3><table id="crStats"></table></div>
+    <div class="panel"><h3>Roll log</h3><div class="log" id="crLog"></div></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>Rules and odds</h3><div id="crRules" class="pg-rules"></div></div>
+  </section>
+
   <!-- ===================== VIDEO POKER ===================== -->
   <section id="game-vp" hidden>
   <div class="felt vp-felt">
@@ -1517,6 +1607,8 @@
 <script src="video-poker-core.js"></script>
 <!-- Baccarat: the shoe, the drawing rules, settle (shared with the tests and the server). -->
 <script src="baccarat-core.js"></script>
+<!-- Craps: the dice, every bet, the roll that pays (shared with the tests and the server). -->
+<script src="craps-core.js"></script>
 <!-- Sound effects, synthesized (no files). Presentation only. -->
 <script src="sound.js"></script>
 <!-- Economy (ranks, wheels, quests, events, shop). Grants chips only; never
@@ -1637,6 +1729,7 @@ const blankState = () => ({
   pg: blankPg(),                 // Pai Gow: bets, the hand being set (persisted), stats
   vp: blankVp(),                 // video poker: machine, coins, the hand being held (persisted), stats
   bc: blankBc(),                 // baccarat: bets, scoreboard, stats (a hand is dealt and settled in one step)
+  cr: blankCr(),                 // craps: the table (point + the chips on the layout, in play), the layout being built, stats
   bjSeat: 'bj',                  // the blackjack table the Blackjack tab returns to
   econ: blankEcon(),
 });
@@ -1681,14 +1774,15 @@ function blankBj() {
 
 /** Sum of every game's tracked net result. */
 function gameNets(s) {
-  return s.stats.net + BJ_IDS.reduce((n, t) => n + s[t].stats.net, 0) + slotsNet(s) + s.rl.stats.net + (s.pg ? s.pg.stats.net : 0) + (s.vp ? s.vp.stats.net : 0) + (s.bc ? s.bc.stats.net : 0);
+  return s.stats.net + BJ_IDS.reduce((n, t) => n + s[t].stats.net, 0) + slotsNet(s) + s.rl.stats.net + (s.pg ? s.pg.stats.net : 0) + (s.vp ? s.vp.stats.net : 0) + (s.bc ? s.bc.stats.net : 0) + (s.cr ? s.cr.stats.net : 0);
 }
 
 /** Chips already taken from the bankroll for rounds that haven't settled. */
 function chipsInPlay(s) {
   return (s.tcpRound ? s.tcpRound.stake : 0) +
          BJ_IDS.reduce((n, t) => n + (s[t].round ? s[t].round.wagered : 0), 0) +
-         (s.pg && s.pg.round ? s.pg.round.stake : 0) + (s.vp && s.vp.round ? s.vp.round.stake : 0);
+         (s.pg && s.pg.round ? s.pg.round.stake : 0) + (s.vp && s.vp.round ? s.vp.round.stake : 0) +
+         (s.cr ? CRAPS.sum(s.cr.bets) : 0);   // craps: everything on the layout
 }
 
 /**
@@ -1731,6 +1825,8 @@ function load() {
       s.bc = Object.assign(blankBc(), parsed.bc || {});
       s.bc.bets = Object.assign(blankBc().bets, (parsed.bc || {}).bets || {});
       s.bc.stats = Object.assign(blankBc().stats, (parsed.bc || {}).stats || {});
+      s.cr = Object.assign(blankCr(), parsed.cr || {});
+      s.cr.stats = Object.assign(blankCr().stats, (parsed.cr || {}).stats || {});
       s.rl = Object.assign(blankRl(), parsed.rl || {});
       s.rl.stats = Object.assign(blankRl().stats, (parsed.rl || {}).stats || {});
       const e = blankEcon();
@@ -2907,7 +3003,7 @@ function bjRenderFloor() {
 }
 
 function showGame(g) {
-  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney', 'pg', 'vp', 'bc'].includes(g) ? g : 'tcp';
+  S.game = BJ_TABLES[g] || ['rewards', 'home', 'slots', 'players', 'roulette', 'tourney', 'pg', 'vp', 'bc', 'cr'].includes(g) ? g : 'tcp';
   const isBj = !!BJ_TABLES[S.game];
   $('game-bj').hidden = !isBj;
   $('game-tcp').hidden = S.game !== 'tcp';
@@ -2915,6 +3011,8 @@ function showGame(g) {
   if (S.game === 'pg' && !animBusy()) pgRestore(online() && pgRound() ? 'Your hand, as the server has it.' : '');
   $('game-bc').hidden = S.game !== 'bc';
   if (S.game === 'bc' && !animBusy()) bcRestore('');
+  $('game-cr').hidden = S.game !== 'cr';
+  if (S.game === 'cr' && !animBusy()) crRestore('');
   $('game-vp').hidden = S.game !== 'vp';
   if (S.game === 'vp' && !animBusy()) vpRestore(online() && vpRound() ? 'Your hand, as the server has it.' : '');
   $('game-rewards').hidden = S.game !== 'rewards';
@@ -2932,7 +3030,7 @@ function showGame(g) {
   starBar();
   if (STAR_GAME_OF(S.game) && online()) starsLoad(false);
   if (typeof SFX === 'object' && SFX.ambient) {   // the floor's background sound follows you between areas
-    SFX.ambient(S.game === 'slots' || S.game === 'vp' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'bc' || S.game === 'roulette' ? 'pit' : 'floor');
+    SFX.ambient(S.game === 'slots' || S.game === 'vp' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'bc' || S.game === 'cr' || S.game === 'roulette' ? 'pit' : 'floor');
   }
   const navOn = isBj && FLOOR[S.game].game === 'bj' ? 'bj' : S.game;   // every blackjack table lights "Blackjack"
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.game === navOn));
@@ -3103,6 +3201,10 @@ const LOBBY = [
         { key: 'bc', name: 'Baccarat', room: 'High limit', lim: limTxt(TABLE_RULES.baccarat.bets.player.min, null),
           head: `Punto banco &middot; ${TABLE_RULES.baccarat.decks} decks &middot; Tie 8:1 &middot; pairs 11:1`,
           edge: `Banker ${pct2(TABLE_RULES.baccaratEdge.banker)}, Player ${pct2(TABLE_RULES.baccaratEdge.player)} edge, exact` },
+        { key: 'cr', name: 'Craps', room: 'Craps pit', lim: limTxt(TABLE_RULES.craps.bets.pass.min, null),
+          head: `Pass, come and odds (${TABLE_RULES.craps.oddsMax[4]}-${TABLE_RULES.craps.oddsMax[5]}-${TABLE_RULES.craps.oddsMax[6]}x) &middot; place, field, hardways, props`,
+          edge: `Pass ${pct2(TABLE_RULES.crapsEdge.pass)}, Don't Pass ${pct2(TABLE_RULES.crapsEdge.dp)}, odds 0%, exact`,
+          tag: CRAPS.sum((online() ? G().cr || {} : S.cr).bets || {}) ? 'BETS UP' : '' },
         { key: 'tcp', name: 'Three Card Poker', room: 'Main floor', lim: limTxt(tc.minBet, null),
           head: 'Ante and Play &middot; Pair Plus &middot; 6 Card Bonus',
           edge: `${pct2(TABLE_RULES.tcpHouseEdge.ante)} of the ante, exact` },
@@ -3137,25 +3239,27 @@ const LOBBY = [
    wheel and slot bank is a spot you can click; hovering (or a first tap on a
    touch screen) shows its stakes, rules and edge below the map. Two layouts:
    wide for desktops, tall for phones, so labels stay readable. */
-const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', pg: '#0e5c5a', bc: '#4a2a6b', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
+const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', pg: '#0e5c5a', bc: '#4a2a6b', cr: '#0f5a45', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
 const FL_SLOT = { gilded: ['#e8c547', '#3a2a08'], galleon: ['#38a3d1', '#0b2433'], lantern: ['#e0463a', '#3a0d0b'], forge: ['#ff7a1a', '#2b1208'] };
 const FL_SHORT = { bj: ['Blackjack', 'Main floor'], bjlo: ['Blackjack', 'Low limit 6:5'], bjhi: ['Blackjack', 'High limit'], fb: ['Free Bet', 'Blackjack'],
-  tcp: ['Three Card', 'Poker'], pg: ['Pai Gow', 'Poker'], bc: ['Baccarat', 'Punto banco'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
+  tcp: ['Three Card', 'Poker'], pg: ['Pai Gow', 'Poker'], bc: ['Baccarat', 'Punto banco'], cr: ['Craps', 'Dice'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
 const FL_LAYOUT = {
-  wide: { w: 1000, h: 720,
+  wide: { w: 1000, h: 910,
     zones: [{ x: 20, y: 20, w: 470, h: 260, label: 'Blackjack pit' }, { x: 20, y: 300, w: 470, h: 190, label: 'Main floor' },
-            { x: 20, y: 510, w: 470, h: 190, label: 'High limit salon', salon: true }, { x: 510, y: 20, w: 470, h: 470, label: 'Slot floor' }],
-    rooms: [{ key: 'go:rewards', x: 510, y: 510, w: 225, h: 190, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
-            { key: 'go:tourney', x: 755, y: 510, w: 225, h: 190, label: 'Tournament room', sub: 'Star events + the weekly' }],
-    at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [95, 580], bc: [240, 580], 'rl:european': [405, 590] },
+            { x: 20, y: 510, w: 470, h: 190, label: 'High limit salon', salon: true },
+            { x: 20, y: 720, w: 470, h: 170, label: 'Craps pit' }, { x: 510, y: 20, w: 470, h: 680, label: 'Slot floor' }],
+    rooms: [{ key: 'go:rewards', x: 510, y: 720, w: 225, h: 170, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
+            { key: 'go:tourney', x: 755, y: 720, w: 225, h: 170, label: 'Tournament room', sub: 'Star events + the weekly' }],
+    at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [95, 580], bc: [240, 580], 'rl:european': [405, 590], cr: [215, 802] },
     banks: { x: 545, y: 72, w: 400, dy: 88, cabs: 7 } },
-  tall: { w: 600, h: 1200,
+  tall: { w: 600, h: 1390,
     zones: [{ x: 15, y: 15, w: 570, h: 250, label: 'Blackjack pit' }, { x: 15, y: 280, w: 570, h: 180, label: 'Main floor' },
-            { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true }, { x: 15, y: 680, w: 570, h: 370, label: 'Slot floor' }],
-    rooms: [{ key: 'go:rewards', x: 15, y: 1065, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
-            { key: 'go:tourney', x: 308, y: 1065, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
-    at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [105, 550], bc: [280, 550], 'rl:european': [455, 560] },
-    banks: { x: 45, y: 730, w: 510, dy: 64, cabs: 8 } },
+            { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true },
+            { x: 15, y: 680, w: 570, h: 175, label: 'Craps pit' }, { x: 15, y: 870, w: 570, h: 370, label: 'Slot floor' }],
+    rooms: [{ key: 'go:rewards', x: 15, y: 1255, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
+            { key: 'go:tourney', x: 308, y: 1255, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
+    at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [105, 550], bc: [280, 550], 'rl:european': [455, 560], cr: [230, 770] },
+    banks: { x: 45, y: 920, w: 510, dy: 64, cabs: 8 } },
 };
 let flSel = null, flHover = null, flPointer = 'mouse';   // selected (touch) / pointed-at spot; how the player points
 
@@ -3196,6 +3300,28 @@ function flRoulette(t, x, y) {
     s += `<path fill="${col}" d="M${wx} ${y} L${(wx + R * Math.cos(a0)).toFixed(2)} ${(y + R * Math.sin(a0)).toFixed(2)} A${R} ${R} 0 0 1 ${(wx + R * Math.cos(a1)).toFixed(2)} ${(y + R * Math.sin(a1)).toFixed(2)} Z"/>`;
   });
   return s + `<circle cx="${wx}" cy="${y}" r="10" class="fl-hub"/>`;
+}
+/** A craps table: a long rounded tub, the pass line round the inside, the number boxes, two dice, players along the rail. */
+function flCraps(t, x, y) {
+  const w = 270, h = 86, r = h / 2;
+  let s = `<rect x="${x - w / 2 - 8}" y="${y - r - 8}" width="${w + 16}" height="${h + 16}" rx="${r + 8}" class="fl-rail"/>` +
+    `<rect x="${x - w / 2}" y="${y - r}" width="${w}" height="${h}" rx="${r}" fill="${FL_FELT[t.key]}" class="fl-hl"/>` +
+    `<rect x="${x - w / 2 + 12}" y="${y - r + 10}" width="${w - 24}" height="${h - 20}" rx="${r - 10}" class="fl-line"/>`;
+  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {   // number boxes at both ends
+    s += `<rect x="${x + side * 62 + (side < 0 ? -66 : 0) + i * 11}" y="${y - 24}" width="10" height="14" rx="1.5" class="fl-grid"/>`;
+  }
+  s += `<rect x="${x - 30}" y="${y - 8}" width="60" height="22" rx="3" class="fl-grid r"/>`;   // the props in the middle
+  const die = (dx, dy, rot, pips) => {
+    let d = `<g transform="rotate(${rot} ${dx + 6} ${dy + 6})"><rect x="${dx}" y="${dy}" width="12" height="12" rx="2.5" fill="#d42a2a" stroke="#7a1010"/>`;
+    for (const [px, py] of pips) d += `<circle cx="${dx + px}" cy="${dy + py}" r="1.3" fill="#fff"/>`;
+    return d + '</g>';
+  };
+  s += die(x - 16, y + 18, -12, [[3, 3], [6, 6], [9, 9]]) + die(x + 4, y + 20, 14, [[3, 3], [9, 3], [3, 9], [9, 9]]);
+  for (let i = 0; i < 6; i++) {   // players along both long rails
+    const px = x - 80 + i * 32;
+    s += `<circle cx="${px}" cy="${y - r - 15}" r="7" class="fl-seat"/><circle cx="${px}" cy="${y + r + 15}" r="7" class="fl-seat"/>`;
+  }
+  return s;
 }
 /** A bank of one machine's cabinets, screens lit with its symbols. */
 function flBank(t, x, y, w, cabs) {
@@ -3254,6 +3380,7 @@ function renderLobby() {
     const cards = key === 'tcp' ? [0, 1, 2] : key === 'pg' ? [0, 1, 2, 3] : key === 'bc' ? [0, 1, 2, 3] : [0, 1];
     svg += spot(t, flCardTable(t, x, y, cards), x, y + 72);
   }
+  if (tiles.cr && L.at.cr) { const [x, y] = L.at.cr; svg += spot(tiles.cr, flCraps(tiles.cr, x, y), x + 210, y - 12); }   // label beside the long table
   for (const key of ['rl:american', 'rl:european']) {
     const t = tiles[key], [x, y] = L.at[key];
     if (t) svg += spot(t, flRoulette(t, x, y), x, y + 54);
@@ -3969,6 +4096,7 @@ function tnBlankSet() {
   g.pg = Object.assign(blankPg(), { seq: 0, last: null });
   g.vp = Object.assign(blankVp(), { seq: 0, last: null });
   g.bc = Object.assign(blankBc(), { seq: 0, last: null });
+  g.cr = Object.assign(blankCr(), { seq: 0 });
   g.slots = mergeSlots(undefined);
   for (const id of SLOTS.MACHINE_IDS) { g.slots.m[id].free = null; g.slots.m[id].last = null; g.slots.m[id].seq = 0; }
   g.rl = Object.assign(blankRl(), { bets: {}, recent: [], seq: { american: 0, european: 0 } });
@@ -3988,6 +4116,7 @@ function tnLoad(entry) {
     onPgApply(v.pg);
     onVpApply(v.vp);
     onBcApply(v.bc);
+    onCrApply(v.cr);
     for (const id of SLOTS.MACHINE_IDS) onSlotApply(id, v['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) onRlApply(wid, v['rl_' + wid]);
   } finally { ON.tn.loading = false; }
@@ -4051,7 +4180,7 @@ function tnBootCheck() {
    =========================================================================== */
 
 const STB = { data: null, at: 0, loading: false, timer: 0 };
-const STAR_GAME_OF = (g) => (BJ_TABLES[g] ? FLOOR[g].game : { slots: 'slots', roulette: 'roulette', tcp: 'tcp', pg: 'pg', vp: 'vp', bc: 'bc' }[g] || null);
+const STAR_GAME_OF = (g) => (BJ_TABLES[g] ? FLOOR[g].game : { slots: 'slots', roulette: 'roulette', tcp: 'tcp', pg: 'pg', vp: 'vp', bc: 'bc', cr: 'cr' }[g] || null);
 const starLevelName = (id) => (ECON.STARS.levels.find(l => l.id === id) || {}).name || '';
 const starGameName = (g) => (ECON.STARS.games[g] || {}).name || g;
 const starIcons = (n) => '&#9733;'.repeat(Math.max(0, Math.min(3, n)));
@@ -4862,11 +4991,12 @@ function onSave() {
     const tcp = { bets: ON.tcp.bets, stats: ON.tcp.stats, history: ON.tcp.history.slice(-200) };
     const pg = { bets: ON.pg.bets, stats: ON.pg.stats, history: ON.pg.history.slice(-200) };
     const bc = { bets: ON.bc.bets, stats: ON.bc.stats, history: ON.bc.history.slice(-200) };
+    const cr = { chip: ON.cr.chip, want: ON.cr.want, stats: ON.cr.stats, history: ON.cr.history.slice(-200) };
     const vp = { machine: ON.vp.machine, coins: ON.vp.coins, denom: ON.vp.denom, stats: ON.vp.stats, history: ON.vp.history.slice(-200) };
     const rl = { wheel: ON.rl.wheel, chip: ON.rl.chip, lastBets: ON.rl.lastBets, stats: ON.rl.stats, history: ON.rl.history.slice(-200) };
     const slots = { machine: ON.slots.machine, m: {} };
     for (const id of SLOTS.MACHINE_IDS) { const x = ON.slots.m[id]; slots.m[id] = { level: x.level, stats: x.stats, history: x.history.slice(-200) }; }
-    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, pg, vp, bc, slots, rl }));
+    localStorage.setItem(ONLINE_KEY, JSON.stringify({ user: ON.user, on: ON.on, ...Object.fromEntries(BJ_IDS.map(t => [t, keep(ON.ts[t])])), tcp, pg, vp, bc, cr, slots, rl }));
   } catch (e) { /* storage blocked: display stats just won't survive a reload */ }
 }
 
@@ -4932,6 +5062,9 @@ async function onBoot() {
   const cb = blankBc(), mc = mine.bc || {};
   ON.bc = Object.assign(cb, { seq: 0, last: null, road: [], bets: Object.assign(cb.bets, mc.bets || {}),
     stats: Object.assign(cb.stats, mc.stats || {}), history: mc.history || [] });
+  const rb = blankCr(), mr = mine.cr || {};
+  ON.cr = Object.assign(rb, { seq: 0, chip: CR_CHIPS.includes(mr.chip) ? mr.chip : rb.chip, want: mr.want || {},
+    stats: Object.assign(rb.stats, mr.stats || {}), history: mr.history || [] });
   const vb = blankVp(), mv = mine.vp || {};
   ON.vp = Object.assign(vb, { seq: 0, last: null, machine: VP_RULES.machines[mv.machine] ? mv.machine : vb.machine,
     coins: mv.coins || vb.coins, denom: VP_RULES.denoms.includes(mv.denom) ? mv.denom : vb.denom,
@@ -4951,6 +5084,7 @@ async function onBoot() {
     if (d.tables.pg) onPgApply(d.tables.pg);
     if (d.tables.vp) onVpApply(d.tables.vp);
     if (d.tables.bc) onBcApply(d.tables.bc);
+    if (d.tables.cr) onCrApply(d.tables.cr);
     for (const id of SLOTS.MACHINE_IDS) if (d.tables['slot_' + id]) onSlotApply(id, d.tables['slot_' + id]);
     for (const wid of ROULETTE.WHEEL_IDS) if (d.tables['rl_' + wid]) onRlApply(wid, d.tables['rl_' + wid]);
     onJackpot(d);
@@ -5021,7 +5155,8 @@ function onRefreshUI() {
 /** Chips in play at the online tables (they count against "broke"). */
 function onInPlay() {
   return ONLINE_GAMES.reduce((n, t) => n + (ON.ts[t].round ? ON.ts[t].round.wagered : 0), 0) +
-    (ON.tcp.round ? ON.tcp.round.wagered : 0) + (ON.pg.round ? ON.pg.round.wagered : 0) + (ON.vp.round ? ON.vp.round.wagered : 0);
+    (ON.tcp.round ? ON.tcp.round.wagered : 0) + (ON.pg.round ? ON.pg.round.wagered : 0) + (ON.vp.round ? ON.vp.round.wagered : 0) +
+    (ON.cr ? CRAPS.sum(ON.cr.bets) : 0);
 }
 
 /**
@@ -6540,6 +6675,397 @@ document.querySelectorAll('[data-bcbet]').forEach(b => {
 });
 $('bcClear').onclick = () => { if (animBusy()) return; for (const k of BACCARAT.BET_KEYS) BCS().bets[k] = 0; bcRenderBets(); save(); if (online()) onSave(); };
 $('bcDeal').onclick = () => { if (!animBusy()) bcDeal(); };
+
+/* ===========================================================================
+   CRAPS: craps-core.js (CRAPS) is the game, the same code enumerate-craps.js
+   solves and the online server rolls. The table (point + the chips on the
+   layout) persists between rolls; `want` is the layout you're building for
+   the next roll (UI only until you roll: chips leave your stack then, like
+   roulette). This section moves chips offline and draws. Never compute a
+   payout here: CRAPS.roll() does.
+   =========================================================================== */
+
+const CR_RULES = CRAPS.checkRules(TABLE_RULES.craps);
+const CR_RECENT = 20;
+const CR_CHIPS = [1, 5, 25, 100, 500, 1000, 5000];
+function blankCr() {   // runs before CR_RULES exists (blankState): no rules here
+  return {
+    chip: 5,
+    point: null, bets: {},   // the table: offline this browser's, online the server's view
+    want: {},                // the layout for the next roll (UI until the roll)
+    recent: [],              // the last rolls' dice, oldest first
+    last: null,
+    stats: { rolls: 0, wagered: 0, net: 0, totals: new Array(13).fill(0), points: 0, made: 0, sevenOuts: 0, by: {} },   // by: group -> [settled, net]
+    history: [],
+  };
+}
+/** Craps state for the current mode: this browser's offline, the server's view (plus display stats and the layout being built) online. */
+const CRS = () => (online() ? G().cr : S.cr);
+let crRemoving = false;   // UI: clicks on the layout take chips off
+let crShown = null;       // the roll on the felt: { res, lit } (lit: its results light the spots)
+
+const CR_PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+function crDie(el, n, ms) {
+  el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i class="${n && CR_PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('');
+  el.classList.toggle('blank', !n);
+  el.classList.remove('tumble');
+  if (n && ms && !ANIM.off) { void el.offsetWidth; setVar(el, '--tumble', ms); el.classList.add('tumble'); }
+}
+const crAmt = (v) => (v >= 1000 ? (v / 1000).toFixed(v % 1000 && v < 10000 ? 1 : 0) + 'k' : String(v));
+const crPay = (p) => `${p[0]}:${p[1]}`;
+/** Stats group of a key: every odds bet together, come points with their come bets. */
+const crGroup = (k) => (CRAPS.isOdds(k) ? 'odds' : /^come\d/.test(k) ? 'come' : /^dc\d/.test(k) ? 'dc' : k);
+const crGroupName = (g) => (g === 'odds' ? 'Odds (all)' : CR_RULES.bets[g].name);
+
+/** A contract bet: can't be changed now (come points ever; the line once a point is on). */
+function crLocked(k, st) {
+  if (/^(come|dc)\d/.test(k)) return true;
+  return (k === 'pass' || k === 'dp') && st.point !== null;
+}
+/** Keep the layout being built consistent with the table: contract bets as they are, odds within their limits. */
+function crSyncWant() {
+  const st = CRS(), w = st.want || (st.want = {});
+  for (const k of CRAPS.BET_KEYS) if (crLocked(k, st)) { if (st.bets[k]) w[k] = st.bets[k]; else delete w[k]; }
+  if (st.point === null) { delete w.passOdds; delete w.dpOdds; delete w.come; delete w.dc; }
+  for (const k of Object.keys(w)) {
+    if (!CRAPS.BET_KEYS.includes(k) || !(w[k] > 0)) { delete w[k]; continue; }
+    if (!CRAPS.isOdds(k)) continue;
+    const o = CRAPS.oddsBase(k, st.point), base = w[o.base] || 0;
+    if (!o.n || !base) { delete w[k]; continue; }
+    const max = crOddsMax(k, o, base);
+    if (w[k] > max) w[k] = max;
+    if (!w[k]) delete w[k];
+  }
+}
+function crOddsMax(k, o, base) {
+  const step = CRAPS.stepFor(o.pays), take = k === 'passOdds' || /^comeOdds/.test(k);
+  return Math.floor((take ? CR_RULES.oddsMax[o.n] : CR_RULES.layMax) * base / step) * step;
+}
+
+/** A click on a spot: add (or, removing, take off) one chip, rounded to the bet's steps. */
+function crClick(k) {
+  const st = CRS(), w = st.want, chip = st.chip;
+  const msg = (s) => { $('crMsg').innerHTML = s; };
+  if (crLocked(k, st)) {
+    return msg(/^(come|dc)\d/.test(k) ? 'A come bet on a number stays until it wins or loses (its odds can come down).'
+      : `The ${CR_RULES.bets[k].name} bet stays until the point is decided (its odds can come down).`);
+  }
+  if ((k === 'come' || k === 'dc') && st.point === null) return msg('Come bets are made once a point is on. On the come-out roll, bet the Pass Line or Don\'t Pass.');
+  const cur = w[k] || 0;
+  let v;
+  if (CRAPS.isOdds(k)) {
+    if (st.point === null && (k === 'passOdds' || k === 'dpOdds')) return msg('Odds go behind the line once a point is on.');
+    const o = CRAPS.oddsBase(k, st.point), base = w[o.base] || 0;
+    if (!base) return msg('Odds go behind a bet: make the bet first.');
+    const step = CRAPS.stepFor(o.pays), max = crOddsMax(k, o, base);
+    if (crRemoving) v = Math.max(0, Math.floor((cur - chip) / step) * step);
+    else {
+      v = Math.min(max, Math.ceil((cur + chip) / step) * step);
+      if (v <= cur) return msg(`Odds on the ${o.n} are at the maximum: ${max.toLocaleString()} behind ${base.toLocaleString()}.`);
+    }
+  } else {
+    const L = CR_RULES.bets[k];
+    if (crRemoving) { v = Math.floor((cur - chip) / L.step) * L.step; if (v < L.min) v = 0; }
+    else {
+      v = Math.max(L.min, Math.ceil((cur + chip) / L.step) * L.step);
+      if (v > econMaxBet()) return msg(`Your table limit is ${econMaxBet().toLocaleString()} per bet. Rank up to raise it.`);
+    }
+  }
+  if (v === cur) return;
+  const next = Object.assign({}, w);
+  if (v > 0) next[k] = v; else delete next[k];
+  if (v > cur && CRAPS.layoutCost(st, next) > bankroll()) return msg('Not enough chips for that.' + (online() ? onBrokeHint() : econRescueHint()));
+  st.want = next;
+  crSyncWant();   // a line bet coming down takes its odds with it
+  sfx('chip');
+  if (crShown) crShown.lit = false;
+  crRenderBoard(); crRenderTop(); crSaveUi();
+}
+function crSaveUi() { save(); if (online()) onSave(); }
+
+/* ---------- drawing ---------- */
+
+function crSpot(k, label, sub, cls) {
+  const st = CRS(), v = (st.want || {})[k] || 0, on = st.bets[k] || 0;
+  const r = crShown && crShown.lit ? crShown.res.results.find(x => x.key === k && x.out !== 'move') : null;
+  const state = r ? (r.out === 'win' ? ' won' : r.out === 'lose' ? ' lost' : '') : '';
+  const chip = v ? `<span class="cr-chip${v !== on ? ' pend' : ''}" style="${rlChipStyle(v)}">${crAmt(v)}</span>` : '';
+  return `<button class="cr-spot${cls ? ' ' + cls : ''}${crLocked(k, st) ? ' locked' : ''}${state}" data-crk="${k}" ` +
+    `title="${CRAPS.KEY_NAME(k, CR_RULES).replace(/"/g, '&quot;')}${v ? ': ' + v.toLocaleString() : ''}">` +
+    (label ? `<b>${label}</b>` : '') + (sub ? `<small>${sub}</small>` : '') + chip + '</button>';
+}
+function crRenderBoard() {
+  const st = CRS(), B = CR_RULES.bets;
+  const NAME = { 4: '4', 5: '5', 6: 'SIX', 8: '8', 9: 'NINE', 10: '10' };
+  const pips = (a, b) => `<span class="cr-pips"><i>${a}</i><i>${b}</i></span>`;
+  let h = '<div class="cr-nums">';
+  for (const n of CRAPS.POINTS) {
+    const on = st.point === n;
+    h += `<div class="cr-num${on ? ' on' : ''}"><div class="cr-nh">${NAME[n]}${on ? '<span class="cr-puck on">ON</span>' : ''}</div>` +
+      crSpot('place' + n, 'Place', crPay(B['place' + n].pays));
+    if (st.bets['come' + n]) h += `<div class="cr-sub">${crSpot('come' + n, 'Come', '')}${crSpot('comeOdds' + n, 'Odds', crPay(CRAPS.TAKE[n]))}</div>`;
+    if (st.bets['dc' + n]) h += `<div class="cr-sub">${crSpot('dc' + n, 'D.C.', '')}${crSpot('dcOdds' + n, 'Lay', crPay(CRAPS.LAY[n]))}</div>`;
+    h += '</div>';
+  }
+  h += '</div><div class="cr-row2">' + crSpot('come', 'COME', 'once a point is on') +
+    crSpot('field', 'FIELD', `2 &middot; 3 4 9 10 11 &middot; 12 &mdash; 2 pays ${crPay(B.field.pays2)}, 12 pays ${crPay(B.field.pays12)}`, 'cr-field') + '</div>' +
+    '<div class="cr-row3">' + crSpot('dc', "DON'T COME", 'bar 12') +
+    `<div class="cr-pair">${crSpot('dp', "DON'T PASS", 'bar 12')}${crSpot('dpOdds', 'Lay', 'odds')}</div>` +
+    `<div class="cr-pair">${crSpot('pass', 'PASS LINE', '1:1', 'cr-pass')}${crSpot('passOdds', 'Odds', `${CR_RULES.oddsMax[4]}-${CR_RULES.oddsMax[5]}-${CR_RULES.oddsMax[6]}x`)}</div></div>` +
+    '<div class="cr-props">' +
+    [4, 6, 8, 10].map(n => crSpot('hard' + n, 'Hard ' + n, pips(n / 2, n / 2) + ' ' + crPay(B['hard' + n].pays))).join('') +
+    crSpot('any7', 'Any 7', crPay(B.any7.pays)) + crSpot('anyCraps', 'Any Craps', '2 3 12 &middot; ' + crPay(B.anyCraps.pays)) +
+    crSpot('yo', 'Yo 11', pips(5, 6) + ' ' + crPay(B.yo.pays)) + crSpot('aces', 'Aces', pips(1, 1) + ' ' + crPay(B.aces.pays)) +
+    crSpot('aceDeuce', 'Ace-Deuce', pips(1, 2) + ' ' + crPay(B.aceDeuce.pays)) + crSpot('boxcars', 'Boxcars', pips(6, 6) + ' ' + crPay(B.boxcars.pays)) +
+    '</div>';
+  $('crBoard').innerHTML = h;
+}
+function crRenderTop() {
+  const st = CRS(), p = st.point;
+  $('crPuck').textContent = p ? 'ON' : 'OFF';
+  $('crPuck').className = 'cr-puck ' + (p ? 'on' : 'off');
+  $('crPointTxt').textContent = p ? `The point is ${p}` : 'Come-out roll';
+  $('crRecent').innerHTML = (st.recent || []).map(d => { const t = d[0] + d[1]; return `<span class="${t === 7 ? 'seven' : ''}" title="${d[0]} + ${d[1]}">${t}</span>`; }).join('');
+  const on = CRAPS.sum(st.bets), want = CRAPS.sum(CRAPS.clean(st.want || {})), d = want - on;
+  $('crTotal').textContent = on.toLocaleString();
+  $('crPending').textContent = d > 0 ? `+${d.toLocaleString()} more when you roll` : d < 0 ? `${(-d).toLocaleString()} coming back when you roll` : '';
+}
+function crRenderChips() {
+  const st = CRS();
+  $('crChips').innerHTML = CR_CHIPS.map(v => `<button class="rl-chipbtn${v === st.chip ? ' on' : ''}" data-crchip="${v}" style="${rlChipStyle(v)}">${v >= 1000 ? v / 1000 + 'k' : v}</button>`).join('');
+}
+
+/* ---------- roll ---------- */
+
+// The animation gate (animBusy) lives in the click handlers, never here, so the game logic can't depend on it.
+function crRoll() {
+  if (online() && ON.busy) return;
+  const st = CRS();
+  crSyncWant();
+  const want = CRAPS.clean(st.want), limit = econMaxBet();
+  let err = CRAPS.layoutError(st, want, CR_RULES, limit);
+  if (err && err.startsWith('over_limit:')) err = `Your table limit is ${limit.toLocaleString()} per bet. Rank up to raise it.`;
+  if (err) { $('crMsg').textContent = err; return; }
+  const cost = CRAPS.layoutCost(st, want);
+  if (cost > bankroll()) { $('crMsg').innerHTML = 'Not enough chips.' + (online() ? onBrokeHint() : econRescueHint()); return; }
+  if (online()) return onCrSend({ op: 'deal', table: 'cr', seq: G().cr.seq, bets: want });
+  // Payouts are CRAPS.roll(), the only place craps pays.
+  const before = { point: S.cr.point, bets: want };
+  S.chips -= cost;   // the layout's new chips (negative: chips taken down come back)
+  S.cr.bets = want;
+  const res = CRAPS.roll(before, CRAPS.dice(randInt), CR_RULES);
+  S.chips += res.returned;
+  S.cr.point = res.point; S.cr.bets = res.bets;
+  S.cr.recent = [...S.cr.recent, res.dice].slice(-CR_RECENT);
+  const f = CRAPS.facts(res, CR_RULES.bets.pass.min);
+  const econLines = f ? econAfterRound(f) : [];
+  S.cr.last = Object.assign({}, res, { pointBefore: before.point, bets: want });   // bets: the layout rolled on (res.bets is what's left)
+  crSettled(S.cr.last, econLines);
+  save();
+}
+
+/** Take down every bet that can come down, now (no roll). */
+function crTakeDown() {
+  if (online() && ON.busy) return;
+  const st = CRS(), keep = {};
+  for (const k of CRAPS.BET_KEYS) if (crLocked(k, st) && st.bets[k]) keep[k] = st.bets[k];
+  if (CRAPS.sum(keep) === CRAPS.sum(st.bets)) {
+    st.want = Object.assign({}, keep); crSyncWant(); crRenderBoard(); crRenderTop(); crSaveUi();
+    $('crMsg').textContent = CRAPS.sum(keep) ? 'Nothing else can come down: contract bets stay until they win or lose.' : 'Nothing is on the table.';
+    return;
+  }
+  if (online()) return onCrSend({ op: 'act', table: 'cr', seq: G().cr.seq, bets: keep });
+  S.chips -= CRAPS.layoutCost(S.cr, keep);   // negative: the chips come back
+  S.cr.bets = keep; S.cr.want = Object.assign({}, keep); S.cr.last = null;
+  crShown = null;
+  save();
+  crRestore('Bets taken down; those chips are back in your stack.');
+}
+
+/**
+ * A settled roll (offline, or the server's online): tumble the dice, light
+ * the bets it settled, put winning bets back up for the next roll (a dealer
+ * leaves them up), record display stats. No chips move here.
+ */
+function crSettled(L, econLines) {
+  bankHold(bankroll() - L.returned);
+  crShown = { res: L, lit: false };
+  const st = CRS(), tumble = 650, tc = animLeft(), revealed = tc + tumble;
+  sfx('dice', tc);
+  crDie($('crD1'), L.dice[0], tumble); crDie($('crD2'), L.dice[1], tumble);
+  animHold(revealed);
+  // the next roll's layout: what's still on the table, plus winning bets back up (if you have the chips)
+  st.want = Object.assign({}, st.bets);
+  const up = CRAPS.standing(L);
+  for (const k of up) st.want[k] = (st.want[k] || 0) + L.results.find(x => x.key === k).amt;
+  crSyncWant();
+  let downNote = '';
+  const e = CRAPS.layoutError(st, CRAPS.clean(st.want), CR_RULES, econMaxBet());
+  if ((e && e !== 'Place a bet.') || CRAPS.layoutCost(st, st.want) > bankroll()) {
+    st.want = Object.assign({}, st.bets); crSyncWant();
+    if (up.length) downNote = '<span class="sub">Winning bets came down this time: not enough chips (or over your limit) to leave them up.</span>';
+  }
+  const show = () => {
+    if (crShown && crShown.res !== L) return;
+    crShown.lit = true;
+    crRenderBoard(); crRenderTop();
+  };
+  if (ANIM.off) show(); else setTimeout(show, revealed);
+
+  const t = L.total, pb = L.pointBefore;
+  const call = pb === null
+    ? (t === 7 || t === 11 ? 'Winner on the come-out' : t === 2 || t === 3 || t === 12 ? 'Craps' : `The point is ${t}`)
+    : t === pb ? 'Winner: the point is made' : t === 7 ? 'Seven out' : '';
+  const lines = [`<b>${t}</b> (${L.dice[0]} + ${L.dice[1]}${L.hard && t % 2 === 0 && t >= 4 && t <= 10 ? ', the hard way' : ''})${call ? ` &middot; <b>${call}</b>` : ''}`];
+  const parts = L.results.map(r => r.out === 'move'
+    ? `${CRAPS.KEY_NAME(r.key, CR_RULES)} moves to the ${r.to.replace(/\D/g, '')}`
+    : `${CRAPS.KEY_NAME(r.key, CR_RULES)} <span class="${r.out === 'win' ? 'win' : r.out === 'lose' ? 'lost' : 'pushc'}">${r.out === 'win' ? '+' + (r.ret - r.amt).toLocaleString() : r.out === 'lose' ? '&minus;' + r.amt.toLocaleString() : 'push'}</span>`);
+  if (parts.length) lines.push(parts.join(' &middot; '));
+  if (L.stake) lines.push(`<span class="sub">Net this roll: ${L.net >= 0 ? '+' : ''}${L.net.toLocaleString()}</span>`);
+  if (downNote) lines.push(downNote);
+  if (econLines && econLines.length) lines.push(...econLines);
+  $('crMsg').innerHTML = lines.join('<br>') + (online() ? onBrokeHint() : econRescueHint());
+  animLater($('crMsg'), revealed);
+
+  const s = st.stats;
+  s.rolls++; s.totals[t]++;
+  if (pb === null && CRAPS.isPoint(t)) s.points++;
+  if (pb !== null && t === pb) s.made++;
+  if (pb !== null && t === 7) s.sevenOuts++;
+  s.wagered += L.stake; s.net += L.net;
+  for (const r of L.results) {
+    if (r.out === 'move') continue;
+    const g = crGroup(r.key), b = s.by[g] || (s.by[g] = [0, 0]);
+    b[0] += r.amt; b[1] += r.ret - r.amt;
+  }
+  const hist = st.history;
+  hist.push({ n: s.rolls, t: Date.now(), dice: L.dice.join(','), total: t, pt: pb, staked: L.stake, net: L.net });
+  if (hist.length > 2000) hist.splice(0, hist.length - 2000);
+
+  if (L.net > 0) sfx('win', revealed, L.net >= 5 * L.stake ? 2 : 1);
+  if (L.stake && L.net >= 15 * L.stake && L.net >= 100) setTimeout(() => bigHit('Big win', L.net, 'Craps', null, { bet: L.stake, ladder: 'table' }), revealed + 400);
+  bankRelease();
+  crRenderStats(); crRenderLog();
+  if (online()) onSave();
+}
+
+/* ---------- stats, log, rules ---------- */
+
+function crRenderStats() {
+  const s = CRS().stats, n = s.rolls, E = TABLE_RULES.crapsEdge;
+  const pct = (x, d) => (d ? (100 * x / d).toFixed(2) + '%' : '&ndash;');
+  const ret = ([w, net]) => (w ? (net >= 0 ? '+' : '') + (100 * net / w).toFixed(2) + '%' : '&ndash;');
+  const rows = [
+    ['Rolls', n.toLocaleString()],
+    ['Settled / net', `${s.wagered.toLocaleString()} / ${s.net >= 0 ? '+' : ''}${s.net.toLocaleString()}`],
+    ['Sevens', n ? `${pct(s.totals[7], n)} <span class="sub">(exact 16.67%)</span>` : '&ndash;'],
+    ['Points set / made / seven-outs', `${s.points} / ${s.made} / ${s.sevenOuts}`],
+  ];
+  for (const g of Object.keys(s.by).sort()) {
+    rows.push([`${crGroupName(g)} return`, `${ret(s.by[g])} <span class="sub">(exact ${g === 'odds' ? '0.00' : (-100 * E[g]).toFixed(2)}%)</span>`]);
+  }
+  $('crStats').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+}
+function crRenderLog() {
+  const h = CRS().history.slice(-30).reverse();
+  $('crLog').innerHTML = h.length ? h.map(x =>
+    `<div class="row"><span>#${x.n}</span> <span>${x.dice.replace(',', '+')}</span> = <b>${x.total}</b>${x.pt ? ` <span class="sub">(point ${x.pt})</span>` : ''} ` +
+    (x.staked ? `<span class="${x.net > 0 ? 'win' : x.net < 0 ? 'lost' : 'pushc'}">${x.net >= 0 ? '+' : ''}${x.net}</span>` : '') + '</div>').join('')
+    : '<div class="hint" style="margin:0">No rolls yet.</div>';
+}
+function crRenderRules() {
+  const B = CR_RULES.bets, E = TABLE_RULES.crapsEdge, row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
+  const lim = (k) => ` <span class="sub">(${B[k].min}+${B[k].step > 1 ? `, steps of ${B[k].step}` : ''})</span>`;
+  const om = CR_RULES.oddsMax;
+  $('crRules').innerHTML =
+    '<p>Two fair dice; every roll is the two dice and nothing else. The first roll (the <b>come-out</b>) wins for the Pass Line on 7 or 11 and loses on ' +
+    '2, 3 or 12 (craps). Any other total becomes the <b>point</b>: the dice keep rolling until the point comes again (Pass wins) or a 7 (seven out: Don\'t Pass wins). ' +
+    'Come and Don\'t Come are the same bets made while a point is on: the next roll is their own come-out, and a point total moves them onto that number.</p>' +
+    `<p><b>Odds</b> go behind a line or come bet once it has a point, and pay true odds, so they have no house edge: take up to ${om[4]}x on 4 and 10, ${om[5]}x on 5 and 9, ` +
+    `${om[6]}x on 6 and 8; lay up to ${CR_RULES.layMax}x. They come in steps that keep every pay whole chips. Every bet works on every roll ` +
+    '(place bets, hardways and odds are never "off"). A winning bet is paid and put back up for the next roll; take it down by clicking with Remove on.</p>' +
+    '<table><tr><th>Bet</th><th>Pays</th><th>House edge (exact)</th></tr>' +
+    row('Pass Line / Come' + lim('pass'), '1 to 1', `${(100 * E.pass).toFixed(4)}%`) +
+    row('Don\'t Pass / Don\'t Come' + lim('dp'), '1 to 1, 12 pushes', `${(100 * E.dp).toFixed(4)}%`) +
+    row('Odds (take / lay)', '2:1, 3:2, 6:5 / 1:2, 2:3, 5:6', '0%') +
+    [4, 5, 6].map(n => row(`Place ${n} or ${14 - n}` + lim('place' + n), crPay(B['place' + n].pays), `${(100 * E['place' + n]).toFixed(4)}%`)).join('') +
+    row('Field: 3, 4, 9, 10, 11' + lim('field'), `1:1; 2 pays ${crPay(B.field.pays2)}, 12 pays ${crPay(B.field.pays12)}`, `${(100 * E.field).toFixed(4)}%`) +
+    row('Hard 6 / Hard 8', crPay(B.hard6.pays), `${(100 * E.hard6).toFixed(4)}%`) + row('Hard 4 / Hard 10', crPay(B.hard4.pays), `${(100 * E.hard4).toFixed(4)}%`) +
+    ['any7', 'anyCraps', 'yo', 'aceDeuce', 'aces', 'boxcars'].map(k => row(B[k].name + ' <span class="sub">(one roll)</span>', crPay(B[k].pays), `${(100 * E[k]).toFixed(4)}%`)).join('') +
+    '</table><p class="sub" style="margin-top:8px">Edges are per bet made (a push counts as a bet). Exact: enumerate-craps.js puts each bet alone on the table and ' +
+    'follows it through this game\'s own roll code, over every table state and all 36 dice outcomes, until it settles; it matches the published figures, ' +
+    'and checks that every odds bet returns exactly its stake.</p>';
+}
+
+/** Display only: redraw for the current mode (a reload, an online/offline switch, a refused request). */
+function crRestore(note) {
+  const st = CRS();
+  crSyncWant();
+  const L = st.last;
+  if (!L) crShown = null;
+  else if (!crShown || crShown.res !== L) crShown = { res: L, lit: true };
+  crDie($('crD1'), L ? L.dice[0] : 0); crDie($('crD2'), L ? L.dice[1] : 0);
+  crRenderTop(); crRenderBoard(); crRenderChips();
+  $('crMsg').innerHTML = note || (st.point ? `The point is ${st.point}. A ${st.point} before a 7 wins the Pass Line.` : 'Come-out roll: bet the Pass Line (or Don\'t Pass), then roll.');
+  crRenderStats(); crRenderLog(); crRenderRules();
+}
+
+/* ---------- online ---------- */
+
+function onCrApply(view) {
+  if (!view) return;
+  const c = G().cr;
+  c.seq = view.seq; c.point = view.point; c.bets = view.bets || {}; c.last = view.last || null; c.recent = view.recent || [];
+}
+
+/** Send one craps request (a roll, or a take-down) to the server; show what it rolled and paid. */
+async function onCrSend(body) {
+  if (ON.busy) return;
+  ON.busy = true;
+  let d = null;
+  try { d = await onCall(body); }
+  catch (e) {
+    try { const s2 = await onCall({ op: 'state' }); if (s2.ok) { ON.wallet = s2.wallet; onCrApply(onTables(s2).cr); } } catch (e2) { /* still offline */ }
+    d = { ok: false, message: 'Connection problem. If that roll happened, it shows on the table and in the log; try again.' };
+  }
+  if (!ON) return;
+  ON.busy = false;
+  if (d.error === 'signed_out') { $('crMsg').textContent = d.message; onStop(); return; }
+  if (d.wallet) ON.wallet = d.wallet;
+  if (d.view) onCrApply(d.view);
+  econRenderHeader();
+  if (S.game !== 'cr' || !online()) { onSave(); renderBank(); return; }
+  if (!d.ok) { crRestore(d.message || 'The server refused that.'); return; }
+  if (body.op === 'act') { G().cr.want = Object.assign({}, G().cr.bets); crShown = null; renderBank(); onSave(); crRestore('Bets taken down; those chips are back in your stack.'); return; }
+  crSettled(G().cr.last, econAnnounce(d.events || []));
+}
+
+/* ---------- wiring ---------- */
+
+$('crBoard').onclick = (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-crk]') : null;
+  if (!b || animBusy() || (online() && ON.busy)) return;
+  crClick(b.dataset.crk);
+};
+$('crChips').onclick = (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('[data-crchip]') : null;
+  if (!b) return;
+  CRS().chip = +b.dataset.crchip; crRenderChips(); crSaveUi();
+};
+$('crRemove').onclick = () => {
+  crRemoving = !crRemoving;
+  $('crRemove').classList.toggle('on', crRemoving);
+  $('crRemove').textContent = crRemoving ? 'Removing' : 'Remove';
+};
+$('crClear').onclick = () => {
+  if (animBusy()) return;
+  CRS().want = Object.assign({}, CRS().bets); crSyncWant();
+  if (crShown) crShown.lit = false;
+  crRenderBoard(); crRenderTop(); crSaveUi();
+  $('crMsg').textContent = 'Back to what\'s on the table.';
+};
+$('crDown').onclick = () => { if (!animBusy()) crTakeDown(); };
+$('crRoll').onclick = () => { if (!animBusy()) crRoll(); };
 
 /* ===========================================================================
    VIDEO POKER: video-poker-core.js (VPOKER) is the game, the same code

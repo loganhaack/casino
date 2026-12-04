@@ -42,11 +42,12 @@
       require('../_shared/roulette-core.js'),
       require('../_shared/paigow-core.js'),
       require('../_shared/video-poker-core.js'),
-      require('../_shared/baccarat-core.js'));
+      require('../_shared/baccarat-core.js'),
+      require('../_shared/craps-core.js'));
   } else {
-    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE, root.PAIGOW, root.VPOKER, root.BACCARAT);
+    root.PLAY = factory(root.BJ, root.ECON, root.TABLE_RULES, root.TCP, root.SLOTS, root.JACKPOT, root.ROULETTE, root.PAIGOW, root.VPOKER, root.BACCARAT, root.CRAPS);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE, PAIGOW, VPOKER, BACCARAT) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (BJ, ECON, TABLE_RULES, TCP, SLOTS, JACKPOT, ROULETTE, PAIGOW, VPOKER, BACCARAT, CRAPS) {
   'use strict';
 
   /** Online tables. Same rules objects the page builds (BJ_TABLES). */
@@ -65,11 +66,13 @@
   /** Roulette wheels: one table each. */
   const RL_TABLES = { rl_american: 'american', rl_european: 'european' };
   const isRoulette = (t) => t in RL_TABLES;
-  /** Every online table: the blackjack tables above, Three Card Poker, Pai Gow, video poker, baccarat, the slots, roulette. */
-  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', 'pg', 'vp', 'bc', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
+  /** Every online table: the blackjack tables above, Three Card Poker, Pai Gow, video poker, baccarat, craps, the slots, roulette. */
+  const TABLE_IDS = [...Object.keys(TABLES), 'tcp', 'pg', 'vp', 'bc', 'cr', ...SLOT_TABLES, ...Object.keys(RL_TABLES)];
   const PG_RULES = PAIGOW.checkRules(TABLE_RULES.paigow);
   const VP_RULES = VPOKER.checkRules(TABLE_RULES.videoPoker);
   const BC_RULES = BACCARAT.checkRules(TABLE_RULES.baccarat);
+  const CR_RULES = CRAPS.checkRules(TABLE_RULES.craps);
+  const CR_RECENT = 20;
   const SIDE_KEYS = Object.keys(BJ.SIDE_BETS);
   const ACTIONS = ['insure', 'decline', 'hit', 'stand', 'double', 'split'];
   const TCP_ACTIONS = ['play', 'fold'];
@@ -109,12 +112,13 @@
    * promos. A tournament round: it counts toward the entry's rounds, and
    * nothing else (tournament chips earn no XP or quest progress).
    */
-  function after(turn, facts) {
+  function after(turn, facts, returnedOverride) {
     if (turn.tn) { if (facts.wagered > 0) turn.tn.rounds++; return; }
     turn.ev.push(...ECON.afterRound(turn.acct, facts, turn.now));
     // Star tournaments: the round counts for its event (game, wager level, time).
     // Its payout is this turn's payout rows for the round (a jackpot is its own ref).
-    const returned = turn.acct.rows.filter(r => r.kind === 'payout' && r.ref === turn.ref).reduce((n, r) => n + r.amount, 0);
+    const returned = returnedOverride !== undefined ? returnedOverride
+      : turn.acct.rows.filter(r => r.kind === 'payout' && r.ref === turn.ref).reduce((n, r) => n + r.amount, 0);
     ECON.recordStars(turn.acct, facts, returned, turn.now, turn.ev);
   }
 
@@ -201,6 +205,8 @@
     if (t === 'vp') return { seq: ts.seq, rounds: ts.n, round: vpRoundView(r), last: vpRoundView(ts.last) };
     // Baccarat holds no secret: the shoe is shuffled and the hand dealt in the same request.
     if (t === 'bc') return { seq: ts.seq, rounds: ts.n, last: ts.last || null, road: ts.road || [] };
+    // Craps holds no secret either: the dice are rolled when the bets are in. (refs stay server-side: ledger bookkeeping.)
+    if (t === 'cr') return { seq: ts.seq, rounds: ts.n, point: ts.cr ? ts.cr.point : null, bets: ts.cr ? ts.cr.bets : {}, last: ts.last || null, recent: ts.recent || [] };
     if (t === 'pg') return { seq: ts.seq, rounds: ts.n, round: pgRoundView(r), last: pgRoundView(ts.last) };
     // A slot table holds no secret: the next spin isn't decided until it's played.
     if (isSlot(t)) return { seq: ts.seq, rounds: ts.n, free: ts.free || null, last: ts.last || null };
@@ -565,6 +571,70 @@
     after(turn, BACCARAT.facts(res, BC_RULES.bets.player.min));
   }
 
+  /*
+   * Craps. The layout stays on the table between rolls (ts.cr: point, bets,
+   * and refs: each stack's ledger ref, so a bet's chips going down and coming
+   * back share one ref however many rolls it stays up). A request carries the
+   * whole layout the player wants; the difference from what's on the table
+   * moves first (more chips: a bet row; chips taken down: a payout row on
+   * that stack's ref), then 'deal' rolls and 'act' only sets the layout.
+   */
+  function crLayout(turn, want, rolling) {
+    const ts = turn.ts, a = turn.acct;
+    const st = ts.cr || { point: null, bets: {}, refs: {}, k: 0 };
+    if (!want || typeof want !== 'object' || Array.isArray(want)) refuse('bad_request', 'Bad bets.');
+    const limit = limitOf(a);
+    let err = CRAPS.layoutError(st, want, CR_RULES, limit);
+    if (err === 'Place a bet.' && !rolling) err = null;   // taking everything down is fine
+    if (err && err.startsWith('over_limit:')) overLimit(a, limit, 'per bet');
+    if (err) refuse('bad_bet', err);
+    want = CRAPS.clean(want);
+    const cost = CRAPS.layoutCost(st, want);
+    if (cost > a.chips) refuse('not_enough_chips', 'Not enough chips.');
+    for (const k of CRAPS.BET_KEYS) {   // take-downs first, then new chips
+      const d = (want[k] || 0) - (st.bets[k] || 0);
+      if (d >= 0) continue;
+      a.rows.push({ account: 'chips', amount: -d, kind: 'payout', table_id: 'cr', ref: st.refs[k] });
+      a.chips -= d;
+      if (!want[k]) delete st.refs[k];
+    }
+    for (const k of CRAPS.BET_KEYS) {
+      const d = (want[k] || 0) - (st.bets[k] || 0);
+      if (d <= 0) continue;
+      const ref = st.refs[k] || (st.refs[k] = `cr:${++st.k}`);
+      a.rows.push({ account: 'chips', amount: -d, kind: 'bet', table_id: 'cr', ref });
+      a.chips -= d;
+    }
+    st.bets = want;
+    ts.cr = st;
+    return st;
+  }
+  function crRoll(turn, req, randInt) {
+    const ts = turn.ts, a = turn.acct;
+    const st = crLayout(turn, req.bets, true);
+    const before = { point: st.point, bets: st.bets };
+    const res = CRAPS.roll(before, CRAPS.dice(randInt || BJ.cryptoRandInt), CR_RULES);
+    for (const r of res.results) {
+      const ref = st.refs[r.key];
+      if (r.out === 'move') { st.refs[r.to] = ref; delete st.refs[r.key]; continue; }
+      if (r.ret > 0) a.rows.push({ account: 'chips', amount: r.ret, kind: 'payout', table_id: 'cr', ref });
+      a.chips += r.ret;
+      delete st.refs[r.key];
+    }
+    st.point = res.point; st.bets = res.bets;
+    ts.n++;
+    turn.ref = `cr:roll:${ts.n}`;
+    ts.last = { n: ts.n, dice: res.dice, total: res.total, hard: res.hard, pointBefore: before.point, point: res.point,
+                bets: before.bets, results: res.results, stake: res.stake, returned: res.returned, net: res.net };
+    ts.recent = [...(ts.recent || []), res.dice].slice(-CR_RECENT);
+    const f = CRAPS.facts(res, CR_RULES.bets.pass.min);
+    if (f) after(turn, f, res.returned);
+  }
+  function crSet(turn, req) {
+    crLayout(turn, req.bets, false);
+    turn.ts.last = null;
+  }
+
   /* -------------------------------------------------------- tournaments -- */
 
   // A player's entry for one week lives in ONE table state, 'tn_<week>':
@@ -660,6 +730,7 @@
     for (const t of TABLE_IDS) {
       const ts = await store.table(userId, t);
       if (ts && ts.round) n += ts.round.wagered;
+      if (ts && ts.cr) n += CRAPS.sum(ts.cr.bets);
     }
     return n;
   }
@@ -751,6 +822,8 @@
    *   { op: 'deal', table: 'tcp', seq, bets: { ante, pp, scb } }
    *   { op: 'act',  table: 'tcp', seq, action: 'play'|'fold' }
    *   { op: 'deal', table: 'bc', seq, bets: { player, banker, tie, playerPair, bankerPair } }   (one whole hand)
+   *   { op: 'deal', table: 'cr', seq, bets: { key: chips } }   (the whole layout wanted, then one roll)
+   *   { op: 'act',  table: 'cr', seq, bets }   (set the layout without rolling: take bets down)
    *   { op: 'deal', table: 'vp', seq, bet: { machine, coins, denom } }   (then act with held: [5 booleans])
    *   { op: 'deal', table: 'slot_<machine>', seq, level }   (one spin; during free spins level is ignored)
    *   { op: 'deal', table: 'rl_american'|'rl_european', seq, bets: { betId: chips } }   (one roulette spin)
@@ -835,6 +908,9 @@
           } else if (t === 'bc') {
             if (req.op !== 'deal') refuse('bad_request', 'Baccarat only deals.');
             bcDeal(turn, req, randInt);
+          } else if (t === 'cr') {
+            if (req.op === 'deal') crRoll(turn, req, randInt);
+            else crSet(turn, req);
           } else if (t === 'vp') {
             if (req.op === 'deal') vpDeal(turn, req, randInt);
             else vpAct(turn, req);

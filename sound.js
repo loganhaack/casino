@@ -80,6 +80,11 @@
     },
     reelStop: (t) => { tone(t, 150, 0.12, { vol: 0.45, glide: 70 }); noise(t, 0.04, { freq: 700, q: 1, vol: 0.25 }); },
     tease: (t) => tone(t, 220, 0.6, { type: 'sawtooth', vol: 0.05, glide: 440, attack: 0.1 }),
+    // Dice: a rattle in the hand, then two dice skittering off the back wall.
+    dice:  (t) => {
+      for (let i = 0; i < 7; i++) noise(t + i * 0.035, 0.025, { freq: 2600 + i * 90, q: 2, vol: 0.12 });
+      for (let i = 0; i < 5; i++) noise(t + 0.34 + i * 0.06 * (1 + i * 0.3), 0.03, { freq: 1800 - i * 150, q: 1.5, vol: 0.22 - i * 0.03 });
+    },
     coin:  (t) => tone(t, 1500 + Math.random() * 500, 0.05, { type: 'triangle', vol: 0.08 }),
     // Wins, by size: 1 small, 2 medium, 3 large.
     win:   (t, level) => {

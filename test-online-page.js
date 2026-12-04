@@ -100,7 +100,7 @@ function loadPage(net, storage) {
       addEventListener: () => {}, body: makeEl('body'),
     },
     BJ, ECON: require('./economy.js'), TABLE_RULES: require('./tables.js'), TCP: require('./tcp-core.js'),
-    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'), BACCARAT: require('./baccarat-core.js'),
+    SLOTS: require('./slots-core.js'), SLOT_ART: require('./slots-art.js'), JACKPOT: require('./jackpot.js'), ROULETTE: require('./roulette-core.js'), PAIGOW: require('./paigow-core.js'), VPOKER: require('./video-poker-core.js'), BACCARAT: require('./baccarat-core.js'), CRAPS: require('./craps-core.js'),
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
@@ -109,7 +109,7 @@ function loadPage(net, storage) {
 ;globalThis.__h = { el: (id) => document.getElementById(id), getS: () => S, getON: () => ON, online, TS, bankroll, showGame, bjDeal, bjAct, onToggle, onRescue,
   acctSignOut, econClaimQuest, econClaimAll, econVault, econBuy, econEquip, econSpinClick, econUnclaimed, E,
   TCPS, onTcpDeal, onTcpAct, deal, resolve, getPhase: () => phase, PGS, pgDeal, pgSet, setPgLow: (l) => { pgLow = l; },
-  VPS, vpDeal, vpDraw, setVpHeld: (h) => { vpHeld = h; }, BCS, bcDeal,
+  VPS, vpDeal, vpDraw, setVpHeld: (h) => { vpHeld = h; }, BCS, bcDeal, CRS, crRoll, crClick, crTakeDown, $,
   SLS, slotST, slotPick, onSlotSpin, slotSpin, setAnimUntil: (v) => { animUntil = v; },
   getLB: () => LB, lbLoad, lbCard, RLS, onRlSpin, rlSpin,
   tnSet, tnOn, G, tnLoadBoard, tnClaim, getTNB: () => TNB, tnRender,
@@ -393,6 +393,56 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     ok(JSON.stringify(P2.H.BCS().road) === road, 'a reload shows the same scoreboard, from the server');
     P = P2;
     report(`${N} online baccarat hands: page and server agree every hand; scoreboard from the server survives a reload`, f);
+  }
+
+  console.log('\ncraps online');
+  {
+    const f = fail, rnd = mulberry32(31), N = Math.max(300, ROUNDS >> 2);
+    const C = require('./craps-core.js');
+    const S0 = P.H.getS().chips, L0 = JSON.stringify(P.H.getS().econ.ledger);
+    P.H.showGame('cr');
+    const T = P.H.CRS();
+    ok(T === P.H.getON().cr, 'craps uses the online state');
+    const KEYS = ['pass', 'dp', 'come', 'dc', 'place6', 'place9', 'hard8', 'field', 'yo', 'passOdds', 'dpOdds', 'comeOdds6', 'comeOdds8'];
+    let rolled = 0, downs = 0;
+    for (let i = 0; i < N; i++) {
+      const w = net.store.wallets.get(USER);
+      if (w.chips < 800) {
+        await net.store.commit(USER, w.version, { chips: w.chips + 3000, vault: 0, econ: w.econ, ledger: [{ account: 'chips', amount: 3000, kind: 'quests' }] });
+        P.H.getON().wallet.chips = net.store.wallets.get(USER).chips;
+      }
+      const k = Math.floor(rnd() * 3);
+      for (let j = 0; j < k; j++) { T.chip = [1, 5, 25][Math.floor(rnd() * 3)]; P.H.crClick(KEYS[Math.floor(rnd() * KEYS.length)]); }
+      if (T.point === null && !T.want.pass && !T.want.dp) P.H.crClick('pass');
+      const before = net.store.wallets.get(USER).chips, rows0 = net.store.ledger.length, r0 = T.stats.rolls, in0 = C.sum(T.bets);
+      if (rnd() < 0.04) {
+        await P.H.crTakeDown();
+        const after = net.store.wallets.get(USER).chips;
+        ok(after - before === in0 - C.sum(T.bets), 'take-down: exactly what came down comes back');
+        downs++;
+      } else {
+        await P.H.crRoll();
+        if (T.stats.rolls !== r0 + 1) { ok(false, 'a roll was refused: ' + P.H.$('crMsg').innerHTML); break; }
+        const last = T.last, after = net.store.wallets.get(USER).chips;
+        const extra = net.store.ledger.slice(rows0).filter(x => x.account === 'chips' && x.kind !== 'bet' && x.kind !== 'payout').reduce((a, x) => a + x.amount, 0);
+        ok(after - before === -(C.sum(last.bets) - in0) + last.returned + extra, `server moved ${after - before}; page: layout ${C.sum(last.bets) - in0} down, ${last.returned} back, grants ${extra}`);
+        rolled++;
+      }
+      const tbl = net.store.tables.get(USER + '/cr').cr;
+      ok(JSON.stringify(tbl.bets) === JSON.stringify(T.bets) && tbl.point === T.point, 'the page shows the server\'s table');
+      ok(P.H.bankroll() === net.store.wallets.get(USER).chips && net.store.wallets.get(USER).chips === net.store.ledgerSum(USER), 'page bankroll == server == ledger');
+      ok(P.H.getS().chips === S0, 'browser chips untouched');
+      if (fail - f > 15) break;
+    }
+    ok(T.stats.rolls === rolled && rolled > N * 0.8 && downs > 0, `page stats counted ${T.stats.rolls} of ${rolled} rolls (${downs} take-downs)`);
+    ok(JSON.stringify(P.H.getS().econ.ledger) === L0, 'browser ledger untouched');
+    const table = JSON.stringify([T.point, T.bets, T.recent]);
+    const P2 = loadPage(net, storage);
+    await booted(P2);
+    P2.H.showGame('cr');
+    ok(JSON.stringify([P2.H.CRS().point, P2.H.CRS().bets, P2.H.CRS().recent]) === table, 'a reload shows the same table, from the server');
+    P = P2;
+    report(`${N} online craps requests: page and server agree every roll and take-down; the table survives a reload`, f);
   }
 
   console.log('\nvideo poker online');

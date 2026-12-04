@@ -23,6 +23,7 @@ import '../_shared/roulette-core.js';
 import '../_shared/paigow-core.js';
 import '../_shared/video-poker-core.js';
 import '../_shared/baccarat-core.js';
+import '../_shared/craps-core.js';
 import '../_shared/tables.js';
 import '../_shared/economy.js';
 import './logic.js';

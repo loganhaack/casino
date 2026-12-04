@@ -75,6 +75,7 @@ sandbox.ROULETTE = require('./roulette-core.js');
 sandbox.PAIGOW = require('./paigow-core.js');
 sandbox.VPOKER = require('./video-poker-core.js');
 sandbox.BACCARAT = require('./baccarat-core.js');
+sandbox.CRAPS = require('./craps-core.js');
 sandbox.globalThis = sandbox;
 
 // ---------------------------------------------------------------------------

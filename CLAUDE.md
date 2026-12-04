@@ -7,7 +7,7 @@ Context for Claude Code working in this repo.
 A play-chip casino game (no real money, ever) built so that its odds are
 verifiable rather than trusted. Three Card Poker, Blackjack (with 21+3 and
 Perfect Pairs side bets), Free Bet Blackjack (with Pot of Gold), Pai Gow Poker,
-video poker (three machines), baccarat, roulette, four slot machines, the
+video poker (three machines), baccarat, craps, roulette, four slot machines, the
 economy (`economy.js`) and Supabase accounts with server-side play are done.
 
 The origin of the project: social casino apps are unregulated and have every
@@ -32,8 +32,10 @@ node test-paigow.js [rounds]   # joker rules, evaluator cross-checks, house way,
 node enumerate-video-poker.js  # perfect-play return of every machine, all 2,598,960 deals x 32 holds, ~25s; fails if videoPokerEdge drifts
 node enumerate-baccarat.js     # every card sequence of the 8-deck shoe through play()/settle(), published figures, ~4s; fails if baccaratEdge drifts
 node test-baccarat.js [n]      # tableau vs an independent chart, settle, 2M simulated hands vs exact, page accounting, ~1.5min
+node enumerate-craps.js        # every bet solved exactly through roll() (Markov chain, all 36 rolls), odds edge-free, ~1s; fails if crapsEdge drifts
+node test-craps.js [rolls]     # roll() vs an independent rule table, layout rules, dice chi-square, 4M rolls/strategy vs exact, page accounting, ~4min
 node test-video-poker.js [n]   # evaluator vs plain one, brute-force holds vs enumerator, simulated perfect play, page accounting, ~2.5min
-node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/video-poker-core/baccarat-core/tables/economy into supabase/functions/_shared/
+node sync-shared.js            # copy blackjack-core/tcp-core/slots-core/jackpot/roulette-core/paigow-core/video-poker-core/baccarat-core/craps-core/tables/economy into supabase/functions/_shared/
 node sync-shared.js --check    # fails if the server's copies drift from the root files
 node test-server.js            # online table server vs in-memory commit_turn: ledger, no leaks, same game, ~30s
 node test-online-page.js       # real page code playing online against the real server logic, ~10s
@@ -250,7 +252,7 @@ weekly event calendar, daily quests, and the cosmetics shop.
   then explicit column grants and policies. Verify from outside with the
   publishable key that anonymous reads/writes get `42501`.
 - Edge Functions load `supabase/functions/_shared/` copies of
-  `blackjack-core.js`, `tcp-core.js`, `slots-core.js`, `jackpot.js`, `roulette-core.js`, `paigow-core.js`, `video-poker-core.js`, `baccarat-core.js`, `tables.js` and `economy.js`. Those are byte-identical
+  `blackjack-core.js`, `tcp-core.js`, `slots-core.js`, `jackpot.js`, `roulette-core.js`, `paigow-core.js`, `video-poker-core.js`, `baccarat-core.js`, `craps-core.js`, `tables.js` and `economy.js`. Those are byte-identical
   copies made by `sync-shared.js`; never edit them. Edit the root file, re-sync,
   and run `--check` before any deploy (the eval3() drift rule, server edition).
 - **Online server** is the `play` Edge Function. `logic.js` is all of its
@@ -274,7 +276,7 @@ weekly event calendar, daily quests, and the cosmetics shop.
   the dealer's three cards are null in the page until the hand is over. An
   Online/Offline button under the chips switches. Display stats/bets persist
   under `casino.online.v1`.
-- Online: every game (Blackjack, Free Bet, Three Card Poker, Pai Gow, video poker, baccarat, slots, roulette), weekly tournaments, XP (incl.
+- Online: every game (Blackjack, Free Bet, Three Card Poker, Pai Gow, video poker, baccarat, craps, slots, roulette), weekly tournaments, XP (incl.
   Double XP), quests + claiming, event promos, both wheels, vault + interest,
   shop + equip. Every server request first catches the day up
   (`ensureQuests`, `accrueVault`).
@@ -423,6 +425,39 @@ more card). Rules in `tables.js` (`TABLE_RULES.baccarat`), edges in
   `bcSettled()` deals the cards out P, B, P, B, then third cards. No round
   is ever open, so nothing is "in play".
 
+## Craps
+
+`craps-core.js` (`CRAPS`): `roll(state, dice, rules)` applies one roll to the
+whole table (`{ point, bets }`, bets a flat map of keys: `pass`, `dp`, `come`,
+`dc`, `come<N>`/`dc<N>` once traveled, `passOdds`/`dpOdds`/`comeOdds<N>`/
+`dcOdds<N>`, `place<N>`, `hard<N>`, `field` and the one-roll props) and is the
+only pay; `layoutError()` says what may go on the table next; `dice()` is two
+uniform dice and nothing else. Rules in `tables.js` (`TABLE_RULES.craps`),
+edges in `crapsEdge`.
+
+- Owner approved craps (2026-12-02). Every bet works on every roll (nothing
+  is "off"); odds 3-4-5x take, 6x lay, in steps that keep pays whole
+  (`stepFor`). Contract bets (pass/dp with a point on, come/dc points) can't
+  change; everything else can come down. A settled bet always comes off and
+  returns stake + win; the PAGE puts winners back up in the next layout
+  (`CRAPS.standing`), as a dealer would. A come bet rolling its own number
+  settles the old one first (off and on).
+- `enumerate-craps.js` solves each bet exactly from `roll()` (Markov chain
+  over the table states it reaches) and checks published edges + edge-free odds.
+- Chips: the layout ON the table is in play (`chipsInPlay`, server
+  `inPlay`); `want` (the layout being built) is UI only, like roulette's
+  bets, until the roll. Online table `cr`: `deal { bets }` = the whole
+  layout wanted, then one roll; `act { bets }` = set it without rolling
+  (take-downs). The server books each STACK under its own ledger ref
+  (`ts.cr.refs`, never sent): more chips are a bet row, chips coming down
+  a payout row, on that ref, so a bet's life nets out in one ref however
+  many rolls it stays up. `after(turn, facts, returned)` passes the roll's
+  return explicitly for stars, since rows aren't on `turn.ref`.
+- Page: `CRS()`, `crClick()` (rounds a chip to the bet's steps, caps odds),
+  `crRoll()` / `crTakeDown()` (animation gate in the click handlers),
+  `crSettled()`. Facts (XP, quests, stars) only for rolls that settled
+  something (`CRAPS.facts` returns null otherwise).
+
 ## Video poker
 
 `video-poker-core.js` (`VPOKER`): `cat5()` (allocation-free, finest-grain
@@ -495,7 +530,7 @@ Rules in `economy.js` (`ECON.STARS`, `starEvent`, `starsFor`, `recordStars`,
 Owner's request (2026-12-02), modeled loosely on a mobile app's; original rules.
 
 - Back-to-back events on the casino clock, one per game family and stake
-  level (by the round's wager: 1+, 100+, 1,000+). Slots/roulette/video poker 30 min, card
+  level (by the round's wager: 1+, 100+, 1,000+). Slots/roulette/video poker/craps 30 min, card
   tables 60. Entry is automatic: every online round counts at settlement.
 - Stars scale with the win (owner's choice): 0-3 by payout / wager against
   per-game `tiers`. Pot = `rate` (1%) of the event's wagers, added by the
@@ -555,7 +590,7 @@ per game with their own limits and rules (done: see "The floor" under Blackjack 
 sound (done: the Home tab, see Sound and celebrations); shared online tables (next). Full notes in the README roadmap. Dealer tipping
 was considered and dropped by the owner.
 
-Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), more slot machines, craps, a vector-art
+Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), craps (done), more slot machines, a vector-art
 visual overhaul, then shared tables.
 Friend lists: still undecided.
 
