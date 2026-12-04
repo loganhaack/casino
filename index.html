@@ -753,16 +753,52 @@
 
   /* ---------- slots (display only; the math is slots-core.js) ---------- */
   #game-slots .lobby { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  /* Lobby tiles are small cabinets: the machine's scene as a lit topper, its
+     name in the marquee's colours, a volatility pill. Display only. */
   .sl-card {
-    cursor: pointer; border-radius: 12px; padding: 10px 8px 9px; border: 2px solid rgba(255,255,255,.08); min-width: 0; overflow-wrap: anywhere;
-    color: #fff; text-align: center; font: inherit; box-shadow: 0 4px 14px rgba(0,0,0,.45);
+    cursor: pointer; border-radius: 14px 14px 10px 10px; padding: 0 0 8px; border: 2px solid var(--trim); min-width: 0; overflow: hidden; overflow-wrap: anywhere;
+    color: #fff; text-align: center; font: inherit; box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12);
+    transition: transform .15s, box-shadow .15s;
   }
-  .sl-card.on { border-color: var(--chip); box-shadow: 0 0 0 2px rgba(232,197,71,.35), 0 4px 14px rgba(0,0,0,.45); }
-  .sl-card .mini { display: flex; justify-content: center; gap: 2px; margin-bottom: 4px; }
-  .sl-card .mini .sym { width: 42px; height: 42px; }
-  .sl-card .nm { font: 900 14px/1.15 'Arial Black', Impact, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-  .sl-card .rtp { font-size: 11px; opacity: .85; margin-top: 2px; }
-  .sl-card .vol { font: 700 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin-top: 2px; }
+  .sl-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.55), 0 0 14px -2px var(--glow); }
+  .sl-card.on { border-color: #fff3b0; box-shadow: 0 0 0 2px var(--glow), 0 0 18px -2px var(--glow), 0 4px 14px rgba(0,0,0,.45); }
+  .sl-top { position: relative; height: 66px; display: flex; align-items: center; justify-content: center; padding: 0 6px; isolation: isolate;
+    border-bottom: 2px solid var(--trim); }
+  .sl-top .scene, #slScene .scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; display: block; }
+  .sl-top::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.55)); }
+  .sl-card .nm { font: 900 14px/1.1 'Arial Black', Impact, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--title); text-shadow: 0 0 8px var(--glow), 0 2px 0 rgba(0,0,0,.85), 0 0 2px #000; }
+  .sl-badge { position: absolute; top: 4px; font: 800 9px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+    padding: 3px 5px; border-radius: 6px; color: #1a0f00; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .sl-badge.jp { left: 4px; background: linear-gradient(180deg, #fff3b0, #e3a21a); }
+  .sl-badge.fs { right: 4px; background: linear-gradient(180deg, #b8ffd8, #21b36b); }
+  .sl-card .mini { display: flex; justify-content: center; gap: 2px; margin: 6px 0 3px; }
+  .sl-card .mini .sym { width: 40px; height: 40px; }
+  .sl-card .rtp { font-size: 11px; opacity: .85; margin-top: 2px; padding: 0 4px; }
+  .sl-card .vol { display: inline-block; font: 700 9.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-top: 5px;
+    padding: 2px 7px; border-radius: 99px; border: 1px solid currentColor; }
+  .vol-low { color: #7de38a; } .vol-medium { color: #ffcf4a; } .vol-high { color: #ff7a7a; }
+
+  /* The stage: the machine's own glow on the wall behind it, casino carpet underfoot. */
+  .sl-stage { position: relative; isolation: isolate; padding: 14px 0 0; margin-bottom: 4px; }
+  .sl-stage::before { content: ''; position: absolute; left: 4%; right: 4%; top: 0; height: 75%; z-index: -1;
+    background: radial-gradient(closest-side, var(--glow), transparent); opacity: .28; }
+  .sl-stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 46px; z-index: -1; border-radius: 0 0 18px 18px;
+    background: radial-gradient(circle, rgba(232,197,71,.20) 1.5px, transparent 2.5px) 0 0 / 14px 14px,
+      radial-gradient(circle, rgba(200,40,80,.22) 3px, transparent 4px) 7px 7px / 14px 14px, linear-gradient(#1c0710, #0c0307); }
+  .cab-led { position: absolute; top: 34px; bottom: 34px; width: 4px; border-radius: 3px; pointer-events: none; z-index: 1;
+    background: linear-gradient(180deg, transparent, var(--glow) 15%, #fff 25%, var(--glow) 35%, transparent 50%, var(--glow) 65%, #fff 75%, var(--glow) 85%, transparent) 0 0 / 100% 200%;
+    box-shadow: 0 0 8px var(--glow); opacity: .85; animation: ledRun 3.2s linear infinite; }
+  .cab-led.l { left: 3px; } .cab-led.r { right: 3px; }
+  .cab.won .cab-led { animation-duration: .6s; opacity: 1; }
+  @keyframes ledRun { to { background-position: 0 200%; } }
+  .cab-base { position: relative; width: 88%; max-width: 570px; height: 28px; margin: -3px auto 0;
+    background: linear-gradient(180deg, var(--cab2), #050505); border: 3px solid var(--trim); border-top: 0; border-radius: 0 0 16px 16px;
+    box-shadow: 0 12px 24px rgba(0,0,0,.65); }
+  .cab.sl-k-classic + .cab-base { max-width: 400px; }
+  .cab-base .tray { position: absolute; left: 32%; right: 32%; top: 5px; height: 13px; border-radius: 0 0 12px 12px;
+    background: linear-gradient(180deg, #5d6673, #e9edf2 60%, #8d95a0); box-shadow: inset 0 4px 5px rgba(0,0,0,.65), 0 1px 0 rgba(255,255,255,.15); }
+  @media (prefers-reduced-motion: reduce) { .cab-led, .marquee::before { animation: none; } }
 
   .cab {
     --cell: min(96px, calc((100vw - 96px) / 5));
@@ -788,8 +824,19 @@
   .cell.xcell .sym { animation: xwIn .45s ease-out both; }
   @keyframes xwIn { from { transform: scale(.3) rotate(-25deg); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: scale(1); } }
 
-  .marquee { position: relative; border-radius: 14px; padding: 16px 10px 12px; margin-bottom: 10px; text-align: center;
-    background: var(--marq); box-shadow: inset 0 0 22px rgba(0,0,0,.75), 0 0 0 3px var(--trim); overflow: hidden; }
+  /* The topper: an arched, backlit sign with the machine's scene behind its name. */
+  .marquee { position: relative; isolation: isolate; border-radius: 50% 50% 14px 14px / 30px 30px 14px 14px; padding: 26px 10px 16px; margin-bottom: 10px;
+    min-height: 112px; display: flex; flex-direction: column; justify-content: center; text-align: center;
+    background: var(--marq); box-shadow: inset 0 0 22px rgba(0,0,0,.75), 0 0 0 3px var(--trim), 0 0 0 5px rgba(0,0,0,.5); overflow: hidden; }
+  .marquee::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(0,0,0,.42), rgba(0,0,0,.05) 70%), linear-gradient(180deg, rgba(255,255,255,.10), transparent 30%); }
+  .marquee::before { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; z-index: 0; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.16), transparent); transform: translateX(0); animation: marqShine 7s ease-in-out infinite; }
+  @keyframes marqShine { 0%, 70% { transform: translateX(0); } 100% { transform: translateX(560%); } }
+  .marquee .title, .marquee .sub { position: relative; z-index: 1; }
+  .bulbs { z-index: 1; }
+  #slScene { position: absolute; inset: 0; z-index: -2; }
+  #slScene .scene { z-index: 0; }
   .marquee .title { font: 900 clamp(22px, 6vw, 40px)/1 'Arial Black', Impact, system-ui, sans-serif; letter-spacing: .05em;
     text-transform: uppercase; color: var(--title);
     text-shadow: 0 0 10px var(--glow), 0 0 22px var(--glow), 0 3px 0 rgba(0,0,0,.7); }
@@ -803,6 +850,12 @@
 
   .glass { position: relative; border-radius: 12px; padding: 8px; background: var(--frame);
     box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.4), 0 0 0 2px rgba(0,0,0,.5); }
+  .glass::after { content: ''; position: absolute; inset: 8px; border-radius: 6px; pointer-events: none; z-index: 2;   /* the window's reflection */
+    background: linear-gradient(118deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.04) 28%, transparent 28.5%, transparent 78%, rgba(255,255,255,.05) 78.5%, transparent 92%); }
+  .marquee .bulbs.top { top: 9px; left: 18%; right: 18%; }
+  .cab .deck { margin-top: 12px; padding: 10px 8px 12px; border-radius: 12px;   /* the button panel */
+    background: linear-gradient(180deg, #454b55, #1c1f24 55%, #121418); border-top: 1px solid rgba(255,255,255,.25);
+    box-shadow: inset 0 -3px 8px rgba(0,0,0,.6), 0 4px 0 rgba(0,0,0,.55); }
   .reels { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
   .sl-k-classic .reels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .reel { position: relative; height: calc(var(--cell) * 3); overflow: hidden; border-radius: 6px; background: var(--reelbg);
@@ -1007,7 +1060,10 @@
   @media (max-width: 560px) {
     .jp-bar { gap: 5px; } .jp-tile { padding: 6px 3px; } .jp-how { font-size: 8.5px; }
     #game-slots .lobby { gap: 6px; }
-    .sl-card { padding: 7px 4px; }
+    .sl-card { padding: 0 0 6px; }
+    .sl-top { height: 54px; }
+    .marquee { min-height: 92px; padding: 22px 8px 17px; }
+    .cab-led { width: 3px; } .cab-led.l { left: 2px; } .cab-led.r { right: 2px; }
     .sl-card .mini .sym { width: 22px; height: 22px; }
     .cab { --cell: calc((100vw - 84px) / 5); }
     .cab.sl-k-classic { --cell: calc((100vw - 90px) / 3); }
@@ -1310,8 +1366,11 @@
   <section id="game-slots" hidden>
     <div class="jp-bar" id="jpBar"></div>
     <div class="lobby" id="slLobby"></div>
+    <div class="sl-stage" id="slStage">
     <div class="cab" id="slCab">
+      <i class="cab-led l"></i><i class="cab-led r"></i>
       <div class="marquee">
+        <div id="slScene"></div>
         <div class="bulbs top" id="slBulbsTop"></div>
         <div class="title" id="slTitle"></div>
         <div class="sub" id="slSub"></div>
@@ -1336,6 +1395,8 @@
         <button class="sl-btn auto" id="slAutoBtn" title="Spin 25 times in a row; stops if you can't cover the bet">Auto</button>
         <button class="sl-btn" id="slMaxBtn" title="Highest bet your table limit allows">Max</button>
       </div>
+    </div>
+    <div class="cab-base"><div class="tray"></div></div>
     </div>
     <p id="slMsg"></p>
     <div class="grid2">
@@ -3068,9 +3129,9 @@ function showGame(g) {
   if (S.game === 'home') renderHome();
   starBar();
   if (STAR_GAME_OF(S.game) && online()) starsLoad(false);
-  if (typeof SFX === 'object' && SFX.ambient) {   // the floor's background sound follows you between areas
-    SFX.ambient(S.game === 'slots' || S.game === 'vp' ? 'slots' : isBj || S.game === 'tcp' || S.game === 'pg' || S.game === 'bc' || S.game === 'cr' || S.game === 'roulette' ? 'pit' : 'floor');
-  }
+  // The floor's background sound plays on the Home floor map only (owner's call,
+  // 2026-12-04): at a table or machine you hear just that game.
+  if (typeof SFX === 'object' && SFX.ambient) SFX.ambient(S.game === 'home' ? 'floor' : null);
   const navOn = isBj && FLOOR[S.game].game === 'bj' ? 'bj' : S.game;   // every blackjack table lights "Blackjack"
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.game === navOn));
   if (isBj) {
@@ -4824,11 +4885,18 @@ function slotPick(id) {
 function slotRender() {
   const id = SLS().machine, m = SLOTS.MACHINES[id], st = slotST();
   SLOT_ART.install();
+  const jp = !!jpView();
   $('slLobby').innerHTML = SLOTS.MACHINE_IDS.map(k => {
-    const mm = SLOTS.MACHINES[k];
-    return `<button class="sl-card sl-t-${k}${k === id ? ' on' : ''}" data-slot="${k}"><div class="mini">${SL_PREVIEW[k].map(x => SLOT_ART.html(k, x)).join('')}</div>` +
-      `<div class="nm">${mm.name}</div><div class="rtp">${(100 * mm.par.rtp).toFixed(2)}% RTP &middot; ${slotKindLabel(mm)}</div><div class="vol">${slotVolatility(mm)} volatility</div></button>`;
+    const mm = SLOTS.MACHINES[k], vol = slotVolatility(mm), fs = SLS().m[k] && SLS().m[k].free;
+    return `<button class="sl-card sl-t-${k}${k === id ? ' on' : ''}" data-slot="${k}">` +
+      `<div class="sl-top">${SLOT_ART.scene(k)}<div class="nm">${mm.name}</div>` +
+      (jp ? '<span class="sl-badge jp" title="Every paid spin here can hit the linked jackpots">Jackpot</span>' : '') +
+      (fs ? `<span class="sl-badge fs" title="Free spins in progress on this machine">Free spins</span>` : '') + '</div>' +
+      `<div class="mini">${SL_PREVIEW[k].map(x => SLOT_ART.html(k, x)).join('')}</div>` +
+      `<div class="rtp">${(100 * mm.par.rtp).toFixed(2)}% RTP &middot; ${slotKindLabel(mm)}</div><div class="vol vol-${vol.toLowerCase()}">${vol} volatility</div></button>`;
   }).join('');
+  $('slStage').className = `sl-stage sl-t-${id}`;
+  $('slScene').innerHTML = SLOT_ART.scene(id);
   $('slCab').className = `cab sl-t-${id} sl-k-${m.kind}${m.reels.length === 6 ? ' sl-k-x6' : ''}${m.rows === 4 ? ' sl-k-r4' : ''}`;
   $('slTitle').textContent = m.name;
   $('slSub').textContent = m.tagline;

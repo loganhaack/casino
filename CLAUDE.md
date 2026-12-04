@@ -288,7 +288,11 @@ weekly event calendar, daily quests, and the cosmetics shop.
 `slots-core.js` (classic script, `SLOTS`) holds every machine as data (reel
 strips, paytables, lines, feature) plus the spin (`play()`) and the pay
 (`payOf()` / `wins()`). `slots-art.js` is presentation only: inline-SVG
-symbols drawn via one hidden sprite.
+symbols drawn via one hidden sprite, plus one themed scene per machine
+(`SLOT_ART.scene(id)`, no filters) behind the arched marquee and on its
+lobby tile. The cabinet (`.sl-stage`: wall glow, carpet, LED side strips,
+glass sheen, button panel, coin tray) is CSS only. A new machine needs a
+scene, or its topper is just its `--marq` gradient.
 
 - **A spin is one stop per reel, uniform over that reel's virtual stops**
   (classic reels carry per-stop weights: the real "virtual reel"). Nothing
@@ -373,7 +377,9 @@ second collects. Both are
 presentation only and run after a result is settled; nothing reads them.
 `SFX.ambient(area)` (`floor` / `pit` / `slots`, or null) is the
 background: now and then the games' own chip click, card snap and floor
-chime, quieter and a room away; `showGame()` picks the area. The owner found
+chime, quieter and a room away. It plays on the Home floor map only (owner's
+call, 2026-12-04): `showGame()` passes `floor` there and null everywhere
+else, so a table or machine sounds like just that game. The owner found
 both a synthesized murmur ("wind") and synthesized chatter bad and asked for
 reliable sounds instead of guesses: don't add synthesized voices or noise beds. It starts only after the first click or key,
 stops with the toggle, pauses while the tab is hidden; its Math.random() only
