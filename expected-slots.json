@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-18T20:58:30.303Z",
+  "generated": "2026-12-04T06:00:26.620Z",
   "machines": {
     "gilded": {
       "name": "Gilded Sevens",
@@ -79,6 +79,46 @@
         "hit": 0.27054881,
         "feature": 0.00502972,
         "sd": 13.283367
+      }
+    },
+    "diner": {
+      "name": "Midnight Diner",
+      "kind": "lines",
+      "combinations": 90224199,
+      "weightedTotal": 90224199,
+      "rtp": 0.9392426888093904,
+      "baseReturn": 0.8803937622100695,
+      "featureReturn": 0.05884892659932095,
+      "featureChance": 0.004042629405886995,
+      "featurePerTrigger": 14.557091608155678,
+      "spinsPerFeature": 8.267375481859805,
+      "hitFrequency": 0.4156290265320061,
+      "sdBase": 1.7072757855619067,
+      "suggestedPar": {
+        "rtp": 0.93924269,
+        "hit": 0.41562903,
+        "feature": 0.00404263,
+        "sd": 1.707276
+      }
+    },
+    "starfall": {
+      "name": "Starfall Observatory",
+      "kind": "ways",
+      "combinations": 60466176,
+      "weightedTotal": 60466176,
+      "rtp": 0.9441686655740742,
+      "baseReturn": 0.6753416548121053,
+      "featureReturn": 0.26882701076196897,
+      "featureChance": 0.011532794797541025,
+      "featurePerTrigger": 23.30978877897725,
+      "spinsPerFeature": 0,
+      "hitFrequency": 0.6187988471438974,
+      "sdBase": 3.403094007740161,
+      "suggestedPar": {
+        "rtp": 0.94416867,
+        "hit": 0.61879885,
+        "feature": 0.01153279,
+        "sd": 3.403094
       }
     }
   }

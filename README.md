@@ -297,12 +297,22 @@ through saving (the vault), not handouts. Never through odds.
 - [x] Daily challenge quest: one extra, much harder quest a day at 5x the reward
 - [x] Profiles visible to friends: name, avatar, avatar frames (new shop
       cosmetic), title, felt and card back, on player cards. Cosmetic only.
-- [x] Slots: four machines (classic 3-reel, 20-line, 243-ways, and a high-volatility
+- [x] Slots: six machines (classic 3-reel, 10-line low volatility, 20-line, 243-ways,
+      5x4 1,024-ways with an expanding wild and climbing free spins, and a high-volatility
       6-reel 4,096-ways machine with expanding wilds and climbing free spins) with exact
       PAR sheets by complete enumeration (`enumerate-slots.js`), published
       reel strips, free spins, online and offline.
 - [x] Linked progressive jackpots (Mini/Minor must-hit-by with published
       SHA-256 commitments, Major/Grand mystery), big-hit popups, sound.
+
+### More slot machines (done)
+
+Two new machines, original themes: **Midnight Diner** (5 reels, 10 lines, low
+volatility: neon OPEN-sign wilds, coffee-cup free spins at x2; 93.92% RTP) and
+**Starfall Observatory** (5x4, 1,024 ways: an expanding comet wild, star-chart
+free spins that climb from x1 to x10; 94.42% RTP). Every machine now shows a
+volatility rating (low / medium / high, from its exact standard deviation), and
+both have banks on the map. Exact PAR sheets by complete enumeration, as before.
 
 ### Craps (done)
 

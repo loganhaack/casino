@@ -7,7 +7,7 @@ Context for Claude Code working in this repo.
 A play-chip casino game (no real money, ever) built so that its odds are
 verifiable rather than trusted. Three Card Poker, Blackjack (with 21+3 and
 Perfect Pairs side bets), Free Bet Blackjack (with Pot of Gold), Pai Gow Poker,
-video poker (three machines), baccarat, craps, roulette, four slot machines, the
+video poker (three machines), baccarat, craps, roulette, six slot machines, the
 economy (`economy.js`) and Supabase accounts with server-side play are done.
 
 The origin of the project: social casino apps are unregulated and have every
@@ -24,7 +24,7 @@ node test-blackjack.js         # blackjack totals + engine scenarios + fuzz, ~6s
 node enumerate-blackjack.js    # exact dealer tables vs Wizard of Odds, <1s, writes expected-blackjack.json
 node test-blackjack-payouts.js # real page code: chip accounting, house edge, dealer chi-square, ~3min
 node test-economy.js           # wheels, quests, events, ledger, "deal is indifferent to who you are", ~30s
-node enumerate-slots.js        # exact slot PAR sheets, every reel-stop combination (3.2 billion, multi-threaded), ~2min; fails if SLOTS.PAR drifts
+node enumerate-slots.js        # exact slot PAR sheets, every reel-stop combination (3.35 billion, multi-threaded), ~2min; fails if SLOTS.PAR drifts
 node test-slots.js             # real page code: slot chip accounting, RTP within 4 SE, free spins + reload, ~3min
 node test-roulette.js          # layout + exact odds, settle vs brute force, uniform pockets, page accounting, ~3min
 node enumerate-paigow.js       # every 7-card hand (52-card textbook check, then 154M joker-deck hands), side-bet edges exact, ~10s
@@ -300,7 +300,16 @@ symbols drawn via one hidden sprite.
   `payOf()` and fails if PAR disagrees. Change a strip, pay or feature: run it,
   copy its `suggestedPar` into PAR, run `test-slots.js`. Target RTP band is
   roughly 92-96%, like real casinos; current: Gilded Sevens 93.04%, Sunken
-  Galleon 94.96%, Lantern Festival 94.65%, Obsidian Forge 94.47%.
+  Galleon 94.96%, Lantern Festival 94.65%, Obsidian Forge 94.47%, Midnight
+  Diner 93.92%, Starfall Observatory 94.42%.
+- **Volatility** shown on every machine is `slotVolatility()` in the page:
+  from `PAR.sd` (< 2.5 low, < 8 medium, else high), same cutoffs for all.
+- Owner's queue item "more slots" (2026-12-03): **Midnight Diner** (5x3, 10
+  lines, low volatility, free spins x2) and **Starfall Observatory** (5x4 =
+  1,024 ways, the first 5x4: `checkMachine` allows ways shapes 5x3, 5x4,
+  6x4; the page adds `sl-k-r4` for 4-row reels; expanding comet wild on
+  reels 2-4, climbing free spins x1 to x10). Strips were generated once by a
+  seeded shuffle and are now literal data, like the others.
 - **Obsidian Forge** (the owner asked for a high-volatility machine, an
   extra reel or two): 6x4 ways (4,096), stacked symbols, an EXPANDING wild
   (`expanding: true`: a hammer anywhere on its reel makes every row of that
@@ -316,7 +325,7 @@ symbols drawn via one hidden sprite.
   independent check on that calculation.
 - The enumerator splits machines over 300M combinations across worker
   threads by reel 1's stop; every combination is still walked once.
-- `payOf()` must stay allocation-free (the enumerator calls it ~3.2 billion times);
+- `payOf()` must stay allocation-free (the enumerator calls it ~3.35 billion times);
   `wins()` must always sum to it (`test-slots.js` checks).
 - Free-spin state lives with the machine (`S.slots.m[id].free` offline, the
   `slot_<id>` table state online) so a reload can't lose a feature, and you
@@ -590,7 +599,7 @@ per game with their own limits and rules (done: see "The floor" under Blackjack 
 sound (done: the Home tab, see Sound and celebrations); shared online tables (next). Full notes in the README roadmap. Dealer tipping
 was considered and dropped by the owner.
 
-Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), craps (done), more slot machines, a vector-art
+Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), craps (done), more slot machines (done), a vector-art
 visual overhaul, then shared tables.
 Friend lists: still undecided.
 

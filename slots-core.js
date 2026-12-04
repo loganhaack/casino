@@ -21,7 +21,7 @@
  *            a wild that multiplies.
  *   lines    5x3 video slot, fixed paylines, left-to-right line pays, wild,
  *            scatter pays (x total bet) and a free-spins feature.
- *   ways     video slot paying any way: 5x3 (243 ways) or 6x4 (4,096 ways).
+ *   ways     video slot paying any way: 5x3 (243 ways), 5x4 (1,024) or 6x4 (4,096).
  *            A symbol on adjacent reels from the left pays (pay x number of
  *            ways), wild, scatter, free spins. Options: an EXPANDING wild
  *            (one in the window turns its whole reel wild) and a CLIMBING
@@ -226,7 +226,93 @@
     par: null,
   };
 
-  const MACHINES = { gilded, galleon, lantern, forge };
+  /* ---------------------------------------------- Midnight Diner ---- */
+  // Low volatility: five reels, ten lines, lots of small wins. The neon OPEN
+  // sign is wild on reels 2 to 5; three coffee cups anywhere pay and pour 8
+  // free spins with every win doubled (more cups during them add 8 more).
+  const MD_SYMS = [
+    { id: 'jack',    name: 'J' },
+    { id: 'queen',   name: 'Q' },
+    { id: 'king',    name: 'K' },
+    { id: 'ace',     name: 'A' },
+    { id: 'fries',   name: 'Fries' },
+    { id: 'shake',   name: 'Milkshake' },
+    { id: 'burger',  name: 'Burger' },
+    { id: 'jukebox', name: 'Jukebox' },
+    { id: 'wild',    name: 'Neon OPEN Sign (wild)' },
+    { id: 'cup',     name: 'Coffee Cup (scatter)' },
+  ];
+  const diner = {
+    id: 'diner', name: 'Midnight Diner', kind: 'lines',
+    tagline: '5 reels, 10 lines, lots of small wins. 3 coffee cups pour 8 free spins at x2.',
+    symbols: MD_SYMS,
+    reels: [
+      { stops: strip('jack ace jack king shake queen king burger fries queen jack jack jack cup ace queen king ace king king fries queen shake queen jack burger fries queen jukebox fries king ace queen queen king jack ace jack ace', MD_SYMS) },
+      { stops: strip('queen jack king wild king burger ace fries fries king queen king wild ace queen queen wild jack jack queen jack shake jukebox jack jack cup burger queen wild queen fries ace jack king jack ace ace king shake', MD_SYMS) },
+      { stops: strip('fries fries king cup burger queen jack wild queen jack ace queen jack king jack shake queen wild jack ace queen king ace wild fries queen shake jukebox jack ace burger queen king jack king jack wild ace king', MD_SYMS) },
+      { stops: strip('queen jukebox king shake king wild fries queen jack jack ace wild king fries jack ace fries jack ace queen queen king jack burger wild jack queen ace king burger king shake cup ace jack queen wild queen jack', MD_SYMS) },
+      { stops: strip('ace ace jack burger wild fries queen king jukebox ace wild queen jack queen queen jack queen fries shake cup ace jack wild jack ace shake king burger king jack king wild king queen jack queen king jack fries', MD_SYMS) },
+    ],
+    rows: 3,
+    lines: [
+      [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2], [0,1,2,1,0], [2,1,0,1,2],
+      [1,0,0,0,1], [1,2,2,2,1], [0,0,1,2,2], [2,2,1,0,0], [1,2,1,0,1],
+    ],
+    // Line pays x line bet for 3, 4, 5 of a kind from reel 1.
+    pays: {
+      jack: [7, 12, 40], queen: [8, 15, 50], king: [9, 20, 60], ace: [11, 25, 75],
+      fries: [12, 30, 100], shake: [15, 40, 125], burger: [20, 50, 200], jukebox: [30, 100, 500],
+    },
+    wild: 'wild', scatter: 'cup',
+    scatterPays: [0, 0, 0, 2, 10, 40],   // x TOTAL bet, by number of cups anywhere
+    free: { trigger: 3, spins: 8, mult: 2 },
+    bet: { lines: 10, minLineBet: 1 },
+    par: null,
+  };
+
+  /* ------------------------------------------- Starfall Observatory --- */
+  // Five reels by FOUR rows: 1,024 ways. The comet is wild on reels 2 to 4
+  // and EXPANDS to fill its reel. Star charts anywhere start free spins
+  // (8, 12 or 20 for 3, 4, 5) that begin at x1 and climb +1 after every
+  // winning free spin, up to x10.
+  const SO_SYMS = [
+    { id: 'ten',       name: '10' },
+    { id: 'jack',      name: 'J' },
+    { id: 'queen',     name: 'Q' },
+    { id: 'king',      name: 'K' },
+    { id: 'ace',       name: 'A' },
+    { id: 'moon',      name: 'Crescent Moon' },
+    { id: 'planet',    name: 'Ringed Planet' },
+    { id: 'astrolabe', name: 'Astrolabe' },
+    { id: 'telescope', name: 'Brass Telescope' },
+    { id: 'comet',     name: 'Comet (wild)' },
+    { id: 'starmap',   name: 'Star Chart (scatter)' },
+  ];
+  const starfall = {
+    id: 'starfall', name: 'Starfall Observatory', kind: 'ways',
+    tagline: '5x4, 1,024 ways. Comets expand to fill their reel. Free spins climb from x1 to x10.',
+    symbols: SO_SYMS,
+    reels: [
+      { stops: strip('ace moon jack king ten king planet ten astrolabe queen starmap ten queen telescope ten queen jack king queen ace jack king moon jack ten moon jack planet queen jack ace ten king ace astrolabe ten', SO_SYMS) },
+      { stops: strip('moon queen king jack moon king starmap ten astrolabe queen ten jack comet ten ace jack telescope ten planet ten moon king ace queen astrolabe jack king ace jack queen planet ten king ace jack queen', SO_SYMS) },
+      { stops: strip('jack queen planet queen jack starmap ten moon jack astrolabe king jack king comet planet moon ten ace king queen ten moon ten astrolabe ace king ten jack jack queen telescope king ace ten ace queen', SO_SYMS) },
+      { stops: strip('jack ten queen queen ace queen ace comet queen ten planet jack astrolabe jack king ten queen astrolabe king ace king moon telescope planet ten ten jack ace jack moon starmap king moon jack king ten', SO_SYMS) },
+      { stops: strip('queen jack jack moon ten moon king queen jack starmap ace ten ace queen king astrolabe ten ten king planet ten ace planet queen astrolabe moon king jack queen ten ace king jack ten jack telescope', SO_SYMS) },
+    ],
+    rows: 4,
+    // Pays x bet unit, per way, for 3, 4, 5 reels. Total bet = 50 units.
+    pays: {
+      ten: [0, 3, 8], jack: [0, 3, 8], queen: [1, 4, 11], king: [1, 4, 11], ace: [3, 7, 15],
+      moon: [4, 9, 30], planet: [4, 14, 42], astrolabe: [7, 21, 70], telescope: [14, 56, 280],
+    },
+    wild: 'comet', expanding: true, scatter: 'starmap',
+    scatterPays: [0, 0, 0, 3, 10, 50],   // x TOTAL bet
+    free: { trigger: 3, spins: 8, awards: [0, 0, 0, 8, 12, 20], mult: 1, climb: 1, maxMult: 10 },
+    bet: { units: 50, minUnit: 1 },
+    par: null,
+  };
+
+  const MACHINES = { gilded, galleon, lantern, forge, diner, starfall };
   const MACHINE_IDS = Object.keys(MACHINES);
 
   /* ===================================== exact PAR figures (verified) ===== */
@@ -242,6 +328,8 @@
     galleon: { rtp: 0.94959177, hit: 0.44408372, feature: 0.00706679, sd: 1.497263 },
     lantern: { rtp: 0.9465319,  hit: 0.43808657, feature: 0.00617912, sd: 1.508113 },
     forge:   { rtp: 0.94467039, hit: 0.27054881, feature: 0.00502972, sd: 13.283367 },
+    diner:   { rtp: 0.93924269, hit: 0.41562903, feature: 0.00404263, sd: 1.707276 },
+    starfall: { rtp: 0.94416867, hit: 0.61879885, feature: 0.01153279, sd: 3.403094 },
   };
   for (const id of MACHINE_IDS) MACHINES[id].par = PAR[id];
 
@@ -292,7 +380,7 @@
       if (m.free.awards && !m.free.awards.every(whole)) throw new Error(m.id + ': free-spin awards must be whole');
       if (m.free.climb && (!whole(m.free.climb) || !whole(m.free.maxMult) || m.free.maxMult < m.free.mult)) throw new Error(m.id + ': bad climbing multiplier');
       const shape = m.reels.length + 'x' + m.rows;
-      if (m.kind === 'lines' ? shape !== '5x3' : shape !== '5x3' && shape !== '6x4') throw new Error(m.id + ': lines machines are 5x3; ways machines 5x3 or 6x4');
+      if (m.kind === 'lines' ? shape !== '5x3' : !['5x3', '5x4', '6x4'].includes(shape)) throw new Error(m.id + ': lines machines are 5x3; ways machines 5x3, 5x4 or 6x4');
     }
     for (const r of m.reels) {
       for (const s of r.stops) if (s < 0 || s >= m.symbols.length) throw new Error(m.id + ': bad stop');

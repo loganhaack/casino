@@ -442,6 +442,15 @@ setTimeout(() => { console.log('\nFAIL: timed out (a round never finished?)'); p
     P2.H.showGame('cr');
     ok(JSON.stringify([P2.H.CRS().point, P2.H.CRS().bets, P2.H.CRS().recent]) === table, 'a reload shows the same table, from the server');
     P = P2;
+    // Leave the table empty: chips on the layout are in play, so a Pass bet left riding would
+    // (correctly) block the Rescue Wheel in a later section. Contract bets are rolled out.
+    const T2 = P.H.CRS();
+    let g2 = 0;
+    while (C.sum(T2.bets) && g2++ < 300) {
+      await P.H.crTakeDown();
+      if (C.sum(T2.bets)) { T2.want = Object.assign({}, T2.bets); await P.H.crRoll(); }
+    }
+    ok(!C.sum(T2.bets) && !C.sum(net.store.tables.get(USER + '/cr').cr.bets), 'the craps table is cleared before moving on');
     report(`${N} online craps requests: page and server agree every roll and take-down; the table survives a reload`, f);
   }
 

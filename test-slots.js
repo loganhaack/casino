@@ -54,23 +54,27 @@ console.log('\ncore');
   report('payOf() == sum of itemised wins on 80,000 random windows', f);
 }
 {
-  // Expanding wilds: a hammer anywhere on reels 2-5 makes the whole reel count as wild, on every row.
-  const f = fail, m = SLOTS.MACHINES.forge, ri = seededInt(9), rows = m.rows, W = m.wildIdx;
-  let expanded = 0;
-  for (let k = 0; k < 30000; k++) {
-    const g = SLOTS.windowOf(m, SLOTS.spinStops(m, ri));
-    const ex = SLOTS.expandedReels(m, g);
-    const filled = Int8Array.from(g);
-    for (const i of ex) { for (let j = 0; j < rows; j++) filled[i * rows + j] = W; expanded++; }
-    // the same window with the expanded reels literally full of wilds must pay the same (minus nothing: no scatter sits under a wild)
-    const scat = (gg) => SLOTS.scatterCount(m, gg);
-    if (scat(filled) === scat(g)) ok(SLOTS.waysPay(m, g, null) === SLOTS.waysPay(m, filled, null), 'expanded reel pays as a reel of wilds');
-    ok(ex.every(i => i >= 1 && i <= 4), 'only reels 2 to 5 carry the hammer');
+  // Expanding wilds: a wild anywhere on its reel makes the whole reel count as wild, on every row (every expanding machine).
+  for (const id of SLOTS.MACHINE_IDS.filter(k => SLOTS.MACHINES[k].expanding)) {
+    const f = fail, m = SLOTS.MACHINES[id], ri = seededInt(9), rows = m.rows, W = m.wildIdx;
+    const wildReels = m.reels.map((r, i) => (r.stops.includes(W) ? i : -1)).filter(i => i >= 0);
+    let expanded = 0;
+    for (let k = 0; k < 30000; k++) {
+      const g = SLOTS.windowOf(m, SLOTS.spinStops(m, ri));
+      const ex = SLOTS.expandedReels(m, g);
+      const filled = Int8Array.from(g);
+      for (const i of ex) { for (let j = 0; j < rows; j++) filled[i * rows + j] = W; expanded++; }
+      // the same window with the expanded reels literally full of wilds must pay the same (when no scatter sits under a wild)
+      const scat = (gg) => SLOTS.scatterCount(m, gg);
+      if (scat(filled) === scat(g)) ok(SLOTS.waysPay(m, g, null) === SLOTS.waysPay(m, filled, null), id + ': expanded reel pays as a reel of wilds');
+      ok(ex.every(i => wildReels.includes(i)), id + ': only reels carrying the wild expand');
+    }
+    ok(expanded > 1000, id + ': expansions seen: ' + expanded);
+    ok(m.rows ** m.reels.length === { forge: 4096, starfall: 1024 }[id], id + ': ways count');
+    report(`${m.name}: an expanding wild pays exactly as a reel of wilds (${expanded.toLocaleString()} expansions, reels ${wildReels.map(i => i + 1).join(', ')})`, f);
   }
-  ok(expanded > 1000, 'expansions seen: ' + expanded);
-  ok(m.rows ** m.reels.length === 4096, '6x4 is 4,096 ways');
-  report(`Obsidian Forge: an expanding hammer pays exactly as a reel of wilds (${expanded.toLocaleString()} expansions)`, f);
 }
+
 {
   const f = fail, ri = seededInt(2);
   for (const id of SLOTS.MACHINE_IDS) {

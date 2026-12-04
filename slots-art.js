@@ -287,7 +287,111 @@
       <text x="50" y="91" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="12" fill="#ffd23b" letter-spacing="1">FREE SPINS</text></g>`,
   };
 
-  const ART = { gilded: GILDED, galleon: GALLEON, lantern: LANTERN, forge: FORGE };
+  // Midnight Diner: a neon-lit roadside diner after hours. Ranks are neon tubing.
+  const neon = (label, col, glow) => `<text x="50" y="${label.length > 1 ? 68 : 72}" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="${label.length > 1 ? 50 : 60}"
+      fill="none" stroke="${glow}" stroke-width="9" opacity=".35">${label}</text>
+    <text x="50" y="${label.length > 1 ? 68 : 72}" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="${label.length > 1 ? 50 : 60}"
+      fill="#fff" stroke="${col}" stroke-width="4" paint-order="stroke">${label}</text>`;
+  const DINER = {
+    jack:  neon('J', '#29d3ff', '#29d3ff'),
+    queen: neon('Q', '#ff4fd8', '#ff4fd8'),
+    king:  neon('K', '#7dff5a', '#7dff5a'),
+    ace:   neon('A', '#ffd23b', '#ffb000'),
+    fries: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      ${[22, 31, 40, 49, 58, 67, 76].map((x, i) => `<rect x="${x - 4}" y="${12 + (i % 3) * 6}" width="8" height="46" rx="2" fill="#ffd23b" stroke="#a86a00" stroke-width="1.5" transform="rotate(${(i - 3) * 4} ${x} 60)"/>`).join('')}
+      <path d="M18 44 L82 44 L74 94 L26 94 Z" fill="url(#sa-redlacq)" stroke="#5a0000" stroke-width="2.5"/>
+      <path d="M30 60 C40 52 60 52 70 60" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="50" cy="74" r="8" fill="#fff" stroke="#5a0000" stroke-width="1.5"/></g>`,
+    shake: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <rect x="54" y="2" width="6" height="40" rx="2" fill="#ff4fd8" stroke="#7a0a5e" stroke-width="1.5" transform="rotate(14 57 22)"/>
+      <circle cx="40" cy="14" r="7" fill="url(#sa-cherry)" stroke="#5a0010" stroke-width="1.5"/>
+      <path d="M22 34 C20 22 34 16 42 22 C48 14 66 16 70 26 C80 28 80 38 74 40 L26 40 C20 40 18 36 22 34 Z" fill="#fffaf2" stroke="#b8a890" stroke-width="2"/>
+      <path d="M26 40 L74 40 L66 86 L34 86 Z" fill="#ff9ad5" stroke="#8a2a62" stroke-width="2.5"/>
+      <path d="M32 50 L68 50" stroke="#fff" stroke-width="3" opacity=".7"/>
+      <path d="M34 86 L66 86 L62 96 L38 96 Z" fill="url(#sa-chrome)" stroke="#4a4f57" stroke-width="2"/></g>`,
+    burger: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <path d="M14 44 C14 18 86 18 86 44 Z" fill="#e2a043" stroke="#6e3c08" stroke-width="2.5"/>
+      ${[[30, 30], [44, 26], [58, 28], [70, 34], [38, 38], [56, 38]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="1.6" fill="#fff6d8"/>`).join('')}
+      <path d="M10 48 C20 42 26 54 36 46 C46 54 54 42 64 48 C74 54 80 42 90 48 L88 54 L12 54 Z" fill="#4fc23a" stroke="#1e5a12" stroke-width="2"/>
+      <path d="M14 52 L86 52 L92 60 L72 58 L60 66 L54 58 L14 60 Z" fill="#ffc21a" stroke="#a86a00" stroke-width="2"/>
+      <rect x="12" y="58" width="76" height="14" rx="7" fill="#6e3414" stroke="#2e1204" stroke-width="2.5"/>
+      <path d="M14 74 L86 74 C86 90 14 90 14 74 Z" fill="#d48f3a" stroke="#6e3c08" stroke-width="2.5"/></g>`,
+    jukebox: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <path d="M16 94 L16 40 C16 6 84 6 84 40 L84 94 Z" fill="url(#sa-wood)" stroke="#2a1606" stroke-width="2.5"/>
+      <path d="M24 90 L24 42 C24 16 76 16 76 42 L76 90 Z" fill="none" stroke="#ff4fd8" stroke-width="4"/>
+      <path d="M30 88 L30 44 C30 24 70 24 70 44 L70 88" fill="none" stroke="#ffd23b" stroke-width="3"/>
+      <path d="M36 86 L36 46 C36 32 64 32 64 46 L64 86" fill="none" stroke="#29d3ff" stroke-width="3"/>
+      <rect x="40" y="48" width="20" height="14" rx="2" fill="#fff6d0" stroke="#5a3a00" stroke-width="1.5"/>
+      <g stroke="url(#sa-chrome)" stroke-width="2.5">${[68, 74, 80].map(y => `<line x1="40" y1="${y}" x2="60" y2="${y}"/>`).join('')}</g></g>`,
+    wild: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <rect x="8" y="16" width="84" height="48" rx="12" fill="#14051f" stroke="url(#sa-chrome)" stroke-width="3"/>
+      <text x="50" y="52" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="28" fill="none" stroke="#ff2f7a" stroke-width="8" opacity=".35" letter-spacing="2">OPEN</text>
+      <text x="50" y="52" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="28" fill="#fff" stroke="#ff2f7a" stroke-width="3" paint-order="stroke" letter-spacing="2">OPEN</text>
+      <line x1="30" y1="6" x2="30" y2="16" stroke="#8d95a0" stroke-width="2"/><line x1="70" y1="6" x2="70" y2="16" stroke="#8d95a0" stroke-width="2"/>
+      <rect x="10" y="70" width="80" height="24" rx="7" fill="#0b3a5c" stroke="#29d3ff" stroke-width="2.5"/>
+      <text x="50" y="89" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="18" fill="#bff3ff" stroke="#03243a" stroke-width="1" letter-spacing="2">WILD</text></g>`,
+    cup: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <path d="M38 22 C32 14 44 10 38 2 M52 22 C46 14 58 10 52 2 M66 22 C60 14 72 10 66 2" fill="none" stroke="#f4efe2" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+      <path d="M72 36 C88 36 88 60 70 60" fill="none" stroke="#f4efe2" stroke-width="6"/>
+      <path d="M24 28 L76 28 L72 66 C70 72 30 72 28 66 Z" fill="#f4efe2" stroke="#6e6a60" stroke-width="2.5"/>
+      <ellipse cx="50" cy="30" rx="25" ry="5" fill="#4a2208"/>
+      <rect x="26" y="40" width="48" height="8" fill="#e0463a"/>
+      <rect x="12" y="76" width="76" height="20" rx="6" fill="#4a0f2e" stroke="#ff4fd8" stroke-width="2"/>
+      <text x="50" y="91" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="12" fill="#ffd6f2" letter-spacing="1">FREE SPINS</text></g>`,
+  };
+
+  // Starfall Observatory: brass instruments under a night sky. Ranks are silver starlight.
+  const STARFALL = {
+    ten:   rank('10', '#eef4ff', '#7d8fb8', '#141c36', SERIF),
+    jack:  rank('J',  '#e6f6ff', '#5aa0d8', '#0b2240', SERIF),
+    queen: rank('Q',  '#f2e8ff', '#9a7ad8', '#22143e', SERIF),
+    king:  rank('K',  '#fff0e0', '#d89a5a', '#3a2008', SERIF),
+    ace:   rank('A',  '#fffbe0', '#e0c04a', '#3a2e00', SERIF),
+    moon: `<g filter="url(#sa-shadow)">
+      <circle cx="50" cy="50" r="44" fill="url(#sa-glow)" opacity=".5"/>
+      <path d="M62 10 C36 14 22 34 24 56 C26 78 46 92 70 88 C50 82 38 66 38 48 C38 30 48 16 62 10 Z" fill="url(#sa-gold)" stroke="#7a5210" stroke-width="2.5"/>
+      <circle cx="40" cy="60" r="3" fill="#c8901a" opacity=".6"/><circle cx="36" cy="44" r="2" fill="#c8901a" opacity=".6"/>
+      <path d="M78 26 L80 32 L86 34 L80 36 L78 42 L76 36 L70 34 L76 32 Z" fill="#fff"/></g>`,
+    planet: `<g filter="url(#sa-shadow)">
+      <ellipse cx="50" cy="52" rx="46" ry="12" fill="none" stroke="#e8c88a" stroke-width="5" transform="rotate(-18 50 52)"/>
+      <circle cx="50" cy="50" r="27" fill="url(#sa-koi)" stroke="#6e2a00" stroke-width="2.5"/>
+      <path d="M26 42 C38 46 62 40 74 44 M24 56 C40 60 60 54 76 58" fill="none" stroke="#ffd7a0" stroke-width="3" opacity=".7"/>
+      <path d="M8 62 C30 58 70 42 92 38" fill="none" stroke="#fff0c8" stroke-width="5" transform="rotate(-2 50 52)"/></g>`,
+    astrolabe: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <circle cx="50" cy="54" r="38" fill="url(#sa-brass)" stroke="#4a3006" stroke-width="3"/>
+      <circle cx="50" cy="54" r="28" fill="#0b2257" stroke="#e8c88a" stroke-width="2"/>
+      <g stroke="#e8c88a" stroke-width="1.5">${Array.from({ length: 12 }, (_, i) => `<line x1="50" y1="26" x2="50" y2="31" transform="rotate(${i * 30} 50 54)"/>`).join('')}</g>
+      <ellipse cx="50" cy="54" rx="22" ry="12" fill="none" stroke="#7fe0ff" stroke-width="2"/>
+      <path d="M50 30 L50 78 M26 54 L74 54" stroke="#e8c88a" stroke-width="1.5" opacity=".7"/>
+      <path d="M50 54 L66 40" stroke="url(#sa-gold)" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="50" cy="54" r="4" fill="url(#sa-gold)"/>
+      <circle cx="50" cy="12" r="7" fill="none" stroke="url(#sa-brass)" stroke-width="4"/></g>`,
+    telescope: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <path d="M44 56 L26 94 M50 56 L50 94 M56 56 L74 94" stroke="url(#sa-wood)" stroke-width="5" stroke-linecap="round"/>
+      <g transform="rotate(-30 50 50)">
+        <rect x="8" y="40" width="60" height="16" rx="3" fill="url(#sa-brass)" stroke="#4a3006" stroke-width="2.5"/>
+        <rect x="64" y="36" width="26" height="24" rx="3" fill="url(#sa-brass)" stroke="#4a3006" stroke-width="2.5"/>
+        <rect x="2" y="43" width="10" height="10" rx="2" fill="#6e4b12" stroke="#2a1a06" stroke-width="2"/>
+        <rect x="30" y="38" width="6" height="20" fill="#c79a3b" stroke="#4a3006" stroke-width="1.5"/>
+        <ellipse cx="90" cy="48" rx="3" ry="11" fill="#9fe0ff" stroke="#4a3006" stroke-width="1.5"/></g>
+      <path d="M86 6 L88 12 L94 14 L88 16 L86 22 L84 16 L78 14 L84 12 Z" fill="#fff"/></g>`,
+    comet: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <path d="M72 26 C52 30 26 46 6 70 C30 56 50 50 70 46 Z" fill="#7fe0ff" opacity=".35"/>
+      <path d="M72 28 C56 34 36 46 18 62 C38 52 54 46 70 42 Z" fill="#bff3ff" opacity=".6"/>
+      <circle cx="72" cy="34" r="14" fill="url(#sa-glow)"/>
+      <circle cx="72" cy="34" r="7" fill="#fff"/>
+      <rect x="10" y="66" width="80" height="24" rx="7" fill="#0b2257" stroke="url(#sa-gold)" stroke-width="2.5"/>
+      <text x="50" y="85" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="18" fill="#bff3ff" stroke="#03122e" stroke-width="1" letter-spacing="2">WILD</text></g>`,
+    starmap: `<g filter="url(#sa-shadow)" stroke-linejoin="round">
+      <circle cx="50" cy="40" r="34" fill="#f2e6c8" stroke="#7a5a2a" stroke-width="2.5"/>
+      <circle cx="50" cy="40" r="28" fill="#0b2257" stroke="#c79a3b" stroke-width="1.5"/>
+      <path d="M30 50 L40 30 L54 36 L64 22 M54 36 L62 52 L44 58" fill="none" stroke="#bff3ff" stroke-width="1.5" opacity=".8"/>
+      ${[[30, 50], [40, 30], [54, 36], [64, 22], [62, 52], [44, 58]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#fff"/>`).join('')}
+      <rect x="12" y="76" width="76" height="20" rx="6" fill="#0b2257" stroke="url(#sa-gold)" stroke-width="2"/>
+      <text x="50" y="91" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="12" fill="#ffd23b" letter-spacing="1">FREE SPINS</text></g>`,
+  };
+
+  const ART = { gilded: GILDED, galleon: GALLEON, lantern: LANTERN, forge: FORGE, diner: DINER, starfall: STARFALL };
 
   /* -------------------------------------------------------- sprite -- */
   function build() {

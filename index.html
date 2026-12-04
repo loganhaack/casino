@@ -722,7 +722,7 @@
   }
 
   /* ---------- slots (display only; the math is slots-core.js) ---------- */
-  #game-slots .lobby { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  #game-slots .lobby { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
   .sl-card {
     cursor: pointer; border-radius: 12px; padding: 10px 8px 9px; border: 2px solid rgba(255,255,255,.08); min-width: 0; overflow-wrap: anywhere;
     color: #fff; text-align: center; font: inherit; box-shadow: 0 4px 14px rgba(0,0,0,.45);
@@ -732,6 +732,7 @@
   .sl-card .mini .sym { width: 42px; height: 42px; }
   .sl-card .nm { font: 900 14px/1.15 'Arial Black', Impact, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
   .sl-card .rtp { font-size: 11px; opacity: .85; margin-top: 2px; }
+  .sl-card .vol { font: 700 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin-top: 2px; }
 
   .cab {
     --cell: min(96px, calc((100vw - 96px) / 5));
@@ -745,10 +746,13 @@
   .sl-t-galleon { --cab1: #0e3a5c; --cab2: #04172a; --trim: #b98a3a; --marq: radial-gradient(ellipse at 50% 40%, #0d4a6e, #021220); --title: #ffe28a; --glow: #2fd6ff; --frame: linear-gradient(#7a4b20, #3a210b); --reelbg: linear-gradient(180deg, #0d3150, #061a2c); --led: #ffd23b; }
   .sl-t-lantern { --cab1: #7a0d1d; --cab2: #2a0510; --trim: #e0b43a; --marq: radial-gradient(ellipse at 50% 40%, #4b0d5c, #16021e); --title: #ffe07a; --glow: #ff3d7f; --frame: linear-gradient(#e0b43a, #7a5210); --reelbg: linear-gradient(180deg, #2c0838, #12021a); --led: #ff5edb; }
   .sl-t-forge   { --cab1: #2a0d06; --cab2: #0c0403; --trim: #ff7a1a; --marq: radial-gradient(ellipse at 50% 80%, #6a1a04, #120403 70%); --title: #ffc04a; --glow: #ff4a0a; --frame: linear-gradient(#5d6673, #1c1f24); --reelbg: linear-gradient(180deg, #1c1416, #0a0708); --led: #ff6a00; }
-  .sl-card.sl-t-gilded, .sl-card.sl-t-galleon, .sl-card.sl-t-lantern, .sl-card.sl-t-forge { background: linear-gradient(180deg, var(--cab1), var(--cab2)); }
+  .sl-t-diner   { --cab1: #1a0b2e; --cab2: #07030f; --trim: #ff4fd8; --marq: radial-gradient(ellipse at 50% 40%, #3a0b4e, #0a0314); --title: #ffe6fb; --glow: #29d3ff; --frame: linear-gradient(#e9edf2, #8d95a0); --reelbg: linear-gradient(180deg, #1c0e2c, #0b0516); --led: #29d3ff; }
+  .sl-t-starfall { --cab1: #0b1a3e; --cab2: #030716; --trim: #c79a3b; --marq: radial-gradient(ellipse at 50% 30%, #1d3a7a, #040a1e 70%); --title: #fff0c0; --glow: #7fe0ff; --frame: linear-gradient(#c79a3b, #5a3c0a); --reelbg: linear-gradient(180deg, #0d1c44, #050b1f); --led: #ffd23b; }
+  .sl-card.sl-t-gilded, .sl-card.sl-t-galleon, .sl-card.sl-t-lantern, .sl-card.sl-t-forge, .sl-card.sl-t-diner, .sl-card.sl-t-starfall { background: linear-gradient(180deg, var(--cab1), var(--cab2)); }
   .cab.sl-k-x6 { --cell: min(86px, calc((100vw - 100px) / 6)); max-width: 640px; }
   .sl-k-x6 .reels { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-  .sl-k-x6 .reel { height: calc(var(--cell) * 4); }
+  .sl-k-x6 .reel, .sl-k-r4 .reel { height: calc(var(--cell) * 4); }
+  .cab.sl-k-r4:not(.sl-k-x6) { --cell: min(84px, calc((100vw - 96px) / 5)); }   /* 5 reels x 4 rows */
   /* an expanded wild: every cell of the reel turns into the wild (a scatter stays, and still counts) */
   .reel.xreel { background: radial-gradient(ellipse at 50% 50%, #ff9a2a, #8a1a00 75%); box-shadow: inset 0 0 0 2px #ffb020, 0 0 16px 3px rgba(255,110,20,.75); }
   .cell.xcell .sym { animation: xwIn .45s ease-out both; }
@@ -3222,7 +3226,7 @@ const LOBBY = [
     tiles: () => SLOTS.MACHINE_IDS.map(k => {
       const m = SLOTS.MACHINES[k], p = SLOTS.PAR[k];
       return { key: 'slot:' + k, name: m.name, room: '', lim: `from ${SLOTS.totalBet(m, m.kind === 'classic' ? m.bet.min : 1)} a spin`,
-        head: `${slotKindLabel(m)} &middot; wins 1 spin in ${(1 / p.hit).toFixed(1)}${p.sd > 8 ? ' &middot; very volatile' : ''}`,
+        head: `${slotKindLabel(m)} &middot; wins 1 spin in ${(1 / p.hit).toFixed(1)} &middot; ${slotVolatility(m).toLowerCase()} volatility`,
         edge: `${(100 * p.rtp).toFixed(2)}% return, exact`,
         tag: lobbySlot(k).free ? 'FREE SPINS' : '', here: SLS().machine === k };
     }).concat([(() => {
@@ -3240,7 +3244,7 @@ const LOBBY = [
    touch screen) shows its stakes, rules and edge below the map. Two layouts:
    wide for desktops, tall for phones, so labels stay readable. */
 const FL_FELT = { bj: '#0f5a45', bjlo: '#1d4f86', bjhi: '#7a1f24', fb: '#13604a', tcp: '#1d4f86', pg: '#0e5c5a', bc: '#4a2a6b', cr: '#0f5a45', 'rl:american': '#0f5a45', 'rl:european': '#7a1f24' };
-const FL_SLOT = { gilded: ['#e8c547', '#3a2a08'], galleon: ['#38a3d1', '#0b2433'], lantern: ['#e0463a', '#3a0d0b'], forge: ['#ff7a1a', '#2b1208'] };
+const FL_SLOT = { gilded: ['#e8c547', '#3a2a08'], galleon: ['#38a3d1', '#0b2433'], lantern: ['#e0463a', '#3a0d0b'], forge: ['#ff7a1a', '#2b1208'], diner: ['#ff4fd8', '#1a0b2e'], starfall: ['#7fe0ff', '#0b1a3e'] };
 const FL_SHORT = { bj: ['Blackjack', 'Main floor'], bjlo: ['Blackjack', 'Low limit 6:5'], bjhi: ['Blackjack', 'High limit'], fb: ['Free Bet', 'Blackjack'],
   tcp: ['Three Card', 'Poker'], pg: ['Pai Gow', 'Poker'], bc: ['Baccarat', 'Punto banco'], cr: ['Craps', 'Dice'], 'rl:american': ['Roulette', 'American'], 'rl:european': ['Roulette', 'European'] };
 const FL_LAYOUT = {
@@ -3252,12 +3256,12 @@ const FL_LAYOUT = {
             { key: 'go:tourney', x: 755, y: 720, w: 225, h: 170, label: 'Tournament room', sub: 'Star events + the weekly' }],
     at: { bj: [100, 120], bjlo: [255, 120], fb: [410, 120], tcp: [92, 365], pg: [235, 365], 'rl:american': [395, 375], bjhi: [95, 580], bc: [240, 580], 'rl:european': [405, 590], cr: [215, 802] },
     banks: { x: 545, y: 72, w: 400, dy: 88, cabs: 7 } },
-  tall: { w: 600, h: 1390,
+  tall: { w: 600, h: 1520,
     zones: [{ x: 15, y: 15, w: 570, h: 250, label: 'Blackjack pit' }, { x: 15, y: 280, w: 570, h: 180, label: 'Main floor' },
             { x: 15, y: 475, w: 570, h: 190, label: 'High limit salon', salon: true },
-            { x: 15, y: 680, w: 570, h: 175, label: 'Craps pit' }, { x: 15, y: 870, w: 570, h: 370, label: 'Slot floor' }],
-    rooms: [{ key: 'go:rewards', x: 15, y: 1255, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
-            { key: 'go:tourney', x: 308, y: 1255, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
+            { x: 15, y: 680, w: 570, h: 175, label: 'Craps pit' }, { x: 15, y: 870, w: 570, h: 500, label: 'Slot floor' }],
+    rooms: [{ key: 'go:rewards', x: 15, y: 1385, w: 277, h: 120, label: 'Cashier cage', sub: 'Rewards, vault, shop' },
+            { key: 'go:tourney', x: 308, y: 1385, w: 277, h: 120, label: 'Tournament room', sub: 'Star events + the weekly' }],
     at: { bj: [110, 115], bjlo: [300, 115], fb: [490, 115], tcp: [100, 360], pg: [285, 360], 'rl:american': [480, 370], bjhi: [105, 550], bc: [280, 550], 'rl:european': [455, 560], cr: [230, 770] },
     banks: { x: 45, y: 920, w: 510, dy: 64, cabs: 8 } },
 };
@@ -4492,12 +4496,14 @@ function SLS() { return online() ? G().slots : S.slots; }
 const slotM = () => SLOTS.MACHINES[SLS().machine];
 const slotST = () => SLS().m[SLS().machine];
 
-const SL_PREVIEW = { gilded: ['seven', 'crown', 'seven'], galleon: ['captain', 'wild', 'chest'], lantern: ['dragon', 'wild', 'firework'], forge: ['golem', 'hammer', 'volcano'] };
+const SL_PREVIEW = { gilded: ['seven', 'crown', 'seven'], galleon: ['captain', 'wild', 'chest'], lantern: ['dragon', 'wild', 'firework'], forge: ['golem', 'hammer', 'volcano'], diner: ['jukebox', 'wild', 'cup'], starfall: ['telescope', 'comet', 'starmap'] };
 const SL_LINE_COLORS = ['#ff3b3b', '#ffd23b', '#3bff7a', '#3bd2ff', '#ff6bd6', '#ff9a3b', '#b38bff', '#7affea', '#ffffff', '#c6ff3b'];
 let slFx = 0;         // display only: a new spin cancels the previous spin's win show
 let slAuto = 0;       // auto spins left (UI only: each one is an ordinary spin)
 let slTimers = [];    // display only: pending win-show timers
 
+/** Volatility from the exact base-game standard deviation (in total bets): the same cutoffs on every machine. */
+const slotVolatility = (m) => (m.par.sd < 2.5 ? 'Low' : m.par.sd < 8 ? 'Medium' : 'High');
 const slotKindLabel = (m) => m.kind === 'classic' ? '3 reels, 1 line' : m.kind === 'lines' ? `5 reels, ${m.lines.length} lines` : `${m.reels.length} reels, ${(m.rows ** m.reels.length).toLocaleString()} ways`;
 const slotVol = (m) => (m.par.sd >= 8 ? 'Very high' : m.par.sd >= 3 ? 'High' : m.par.sd >= 1.3 ? 'Medium' : 'Low');
 /** Window rows relative to the stop: the stop sits in the second row (rows -1 .. rows-2). */
@@ -4785,9 +4791,9 @@ function slotRender() {
   $('slLobby').innerHTML = SLOTS.MACHINE_IDS.map(k => {
     const mm = SLOTS.MACHINES[k];
     return `<button class="sl-card sl-t-${k}${k === id ? ' on' : ''}" data-slot="${k}"><div class="mini">${SL_PREVIEW[k].map(x => SLOT_ART.html(k, x)).join('')}</div>` +
-      `<div class="nm">${mm.name}</div><div class="rtp">${(100 * mm.par.rtp).toFixed(2)}% RTP &middot; ${slotKindLabel(mm)}</div></button>`;
+      `<div class="nm">${mm.name}</div><div class="rtp">${(100 * mm.par.rtp).toFixed(2)}% RTP &middot; ${slotKindLabel(mm)}</div><div class="vol">${slotVolatility(mm)} volatility</div></button>`;
   }).join('');
-  $('slCab').className = `cab sl-t-${id} sl-k-${m.kind}${m.reels.length === 6 ? ' sl-k-x6' : ''}`;
+  $('slCab').className = `cab sl-t-${id} sl-k-${m.kind}${m.reels.length === 6 ? ' sl-k-x6' : ''}${m.rows === 4 ? ' sl-k-r4' : ''}`;
   $('slTitle').textContent = m.name;
   $('slSub').textContent = m.tagline;
   const bulbs = '<i class="bulb"></i>'.repeat(m.kind === 'classic' ? 16 : 22);
