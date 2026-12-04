@@ -388,6 +388,16 @@ needs a position in both). Hover / first tap shows the details panel; click /
 second tap calls `lobbyGo()`. Map CSS uses the `fl-` prefix (`lb-` is the
 leaderboard's).
 
+**Table dressing** (vector-art overhaul, owner's queue item 4; reference
+screenshots of a mobile app, inspiration only): every `.felt` is a padded
+leather rail with a wood trim and a fine grain (static CSS paint, no
+animation); bet spots are printed outlines. The head of each card table and
+the craps table (`.ft`, `ftRender()` from `showGame`) is the dealer's chip
+tray, the table name and main rule in an arc, and a Min/Max plaque, all read
+from `tables.js` / the floor limits (`FT_INFO`), never typed in. Display
+only; redrawn only when its HTML changes. Felt colours stay a shop cosmetic
+(`--felt`); baccarat and craps set their own via `--felt` on their felt.
+
 ## Pai Gow Poker
 
 `paigow-core.js` (`PAIGOW`): the 53-card joker deck, hand values (`value5`

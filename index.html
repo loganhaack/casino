@@ -57,13 +57,38 @@
   .bank .mode.on { color: var(--win); border-color: rgba(95,214,138,.45); }
 
   /* ---------- table ---------- */
+  /* The table: a padded leather rail with a wood trim around the felt, the felt
+     with a fine grain. All static paint (no animation), drawn once. */
   .felt {
-    background: radial-gradient(ellipse at 50% 0%, var(--felt) 0%, var(--felt-dark) 100%);
-    border: 10px solid var(--rail);
-    border-radius: 16px;
-    padding: 20px 16px;
-    box-shadow: inset 0 2px 30px rgba(0,0,0,.5);
+    --felt-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6'><circle cx='1' cy='1' r='.7' fill='%23ffffff' fill-opacity='.04'/><circle cx='4' cy='4' r='.7' fill='%23000000' fill-opacity='.09'/></svg>");
+    background: var(--felt-grain) padding-box,
+      radial-gradient(ellipse at 50% 0%, var(--felt) 0%, var(--felt-dark) 100%) padding-box,
+      linear-gradient(180deg, #4d372b 0%, #21170f 38%, #120c08 62%, #34251b 100%) border-box;
+    border: 14px solid transparent;
+    border-radius: 26px;
+    padding: 18px 16px 20px;
+    box-shadow: inset 0 0 0 3px #8a5a2b, inset 0 0 0 4px rgba(214,160,92,.35), inset 0 0 0 6px #241407,
+      inset 0 4px 34px rgba(0,0,0,.55), 0 12px 28px rgba(0,0,0,.45);
   }
+  /* Bet spots printed on the felt: cream outlines, serif labels. */
+  .felt .betbox { background: rgba(0,0,0,.12); border: 2px solid rgba(255,244,214,.5); border-radius: 14px;
+    box-shadow: inset 0 0 0 4px rgba(255,244,214,.05); }
+  .felt .betbox .name { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; color: rgba(255,244,214,.82); letter-spacing: .12em; }
+  .felt .betbox.active { border-color: #e8c547; box-shadow: 0 0 0 1px rgba(232,197,71,.3), inset 0 0 18px rgba(232,197,71,.12); }
+  .felt .seat-label { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; color: rgba(255,244,214,.55); letter-spacing: .16em; }
+  /* The head of each table: the dealer's chip tray, the table's name and rule
+     printed in an arc, and the limits plaque. Drawn by ftRender(). */
+  .ft { position: relative; height: 84px; margin: -4px 0 4px; pointer-events: none; }
+  .ft svg { display: block; position: absolute; left: 50%; transform: translateX(-50%); }
+  .ft-tray { top: 0; width: min(300px, 56%); }
+  .ft-arc { top: 22px; width: min(600px, 100%); overflow: visible; }
+  .ft-name { font: 700 28px Georgia, 'Times New Roman', serif; letter-spacing: 6px; fill: #e8c547; }
+  .ft-rule { font: italic 16px Georgia, 'Times New Roman', serif; fill: rgba(255,244,214,.72); letter-spacing: 1px; }
+  .ft-plaque { position: absolute; right: 2px; top: 2px; transform: rotate(5deg); text-align: left; line-height: 1.35;
+    background: linear-gradient(160deg, #2e3138, #121418); border: 1px solid #5d6673; border-radius: 6px; padding: 4px 10px;
+    font: 700 11px var(--mono); color: #c9ced6; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+  .ft-plaque b { display: block; font: 700 10px Georgia, serif; letter-spacing: .16em; text-transform: uppercase; color: #8d95a0; }
+  .ft-plaque span { color: #7fe0ff; }
 
   .seat { margin-bottom: 18px; }
   .seat-label {
@@ -396,7 +421,7 @@
   .pg-tag { font: 700 10px var(--mono); padding: 1px 5px; border-radius: 4px; margin-left: 4px; text-transform: none; letter-spacing: 0; }
   .pg-tag.win { background: rgba(111,208,140,.2); color: #6fd08c; } .pg-tag.lost { background: rgba(240,122,106,.18); color: #f07a6a; }
   /* ---------- craps ---------- */
-  .cr-felt { background: radial-gradient(ellipse at 50% 0%, #1f6e4a 0%, #0f3d29 100%); }
+  .cr-felt { --felt: #1f6e4a; --felt-dark: #0f3d29; }
   .cr-top { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; margin-bottom: 10px; }
   .cr-dice { display: flex; gap: 10px; }
   .cr-die { width: 46px; height: 46px; border-radius: 9px; background: linear-gradient(145deg, #e43a3a, #a51818);
@@ -457,7 +482,7 @@
   }
 
   /* ---------- baccarat ---------- */
-  .bc-felt { background: radial-gradient(ellipse at 50% 0%, #2b6a4f 0%, #123a2b 100%); }
+  .bc-felt { --felt: #2b6a4f; --felt-dark: #123a2b; }
   .bc-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .bc-side { border-radius: 12px; padding: 8px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .bc-p { background: rgba(40,110,220,.14); border: 1px solid rgba(90,150,255,.35); }
@@ -480,7 +505,7 @@
   .bc-bead i { position: absolute; width: 6px; height: 6px; border-radius: 50%; border: 1px solid #fff; }
   .bc-bead i.pp { background: #2a63d4; left: -1px; bottom: -1px; } .bc-bead i.bp { background: #d23a3a; right: -1px; top: -1px; }
   /* ---------- video poker: a machine, not a felt ---------- */
-  .vp-felt { background: linear-gradient(180deg, #232733 0%, #14161d 100%); border-color: #3b3f4b; }
+  .vp-felt { background: linear-gradient(180deg, #232733 0%, #14161d 100%); border: 10px solid #3b3f4b; border-radius: 16px; box-shadow: inset 0 2px 30px rgba(0,0,0,.5); }   /* a cabinet, not a table */
   .vp-machines { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
   .vp-machines button { font-size: 13px; padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,.06); color: var(--text-dim);
     border: 1px solid rgba(255,255,255,.12); }
@@ -680,7 +705,12 @@
     .rank { flex: 1; min-width: 0; }
     .eventbar { margin: 0 0 8px; padding: 6px 10px; font-size: 12px; }
 
-    .felt { border-width: 6px; padding: 10px; border-radius: 12px; }
+    .felt { border-width: 8px; padding: 10px; border-radius: 16px; }
+    .ft { height: 58px; margin: -2px 0 2px; }
+    .ft-tray { width: 44%; left: 40%; }
+    .ft-arc { top: 14px; }
+    .ft-plaque { font-size: 9px; padding: 2px 6px; right: 0; top: 0; }
+    .ft-plaque b { font-size: 8px; }
     .seat { margin-bottom: 8px; }
     .seat-label { margin-bottom: 4px; }
     .cards { min-height: 80px; gap: 8px; }
@@ -1133,6 +1163,7 @@
   <section id="game-bj" hidden>
     <div class="bj-floor" id="bjFloor" hidden></div>
     <div class="felt">
+      <div class="ft" id="ftop-bj" aria-hidden="true"></div>
       <div class="seat">
         <div class="seat-label">Dealer</div>
         <div class="cards" id="bjDealerCards"></div>
@@ -1328,6 +1359,7 @@
   <!-- ===================== THREE CARD POKER ===================== -->
   <section id="game-tcp">
   <div class="felt">
+    <div class="ft" id="ftop-tcp" aria-hidden="true"></div>
     <div class="seat">
       <div class="seat-label">Dealer</div>
       <div class="cards" id="dealerCards"></div>
@@ -1405,6 +1437,7 @@
   <!-- ===================== PAI GOW POKER ===================== -->
   <section id="game-pg" hidden>
   <div class="felt pg-felt">
+    <div class="ft" id="ftop-pg" aria-hidden="true"></div>
     <div class="seat">
       <div class="seat-label">Dealer</div>
       <div class="pg-hands">
@@ -1446,6 +1479,7 @@
   <!-- ===================== BACCARAT ===================== -->
   <section id="game-bc" hidden>
   <div class="felt bc-felt">
+    <div class="ft" id="ftop-bc" aria-hidden="true"></div>
     <div class="bc-hands">
       <div class="bc-side bc-p"><div class="bc-hl">Player <span class="bc-tot" id="bcPTot"></span></div><div class="cards" id="bcPCards"></div></div>
       <div class="bc-side bc-b"><div class="bc-hl">Banker <span class="bc-tot" id="bcBTot"></span></div><div class="cards" id="bcBCards"></div></div>
@@ -1480,6 +1514,7 @@
   <!-- ===================== CRAPS ===================== -->
   <section id="game-cr" hidden>
   <div class="felt cr-felt">
+    <div class="ft" id="ftop-cr" aria-hidden="true"></div>
     <div class="cr-top">
       <div class="cr-dice"><div class="cr-die blank" id="crD1"></div><div class="cr-die blank" id="crD2"></div></div>
       <div>
@@ -3055,6 +3090,7 @@ function showGame(g) {
     bjRender(); bjRenderStats(); bjRenderLog(); bjRenderRules();
   }
   save();
+  ftRender();   // the head of the table: name, rule, limits (display only)
 }
 
 /* ===========================================================================
@@ -6438,6 +6474,72 @@ $('game-pg').addEventListener('keydown', (e) => {
   const c = e.target && e.target.closest ? e.target.closest('[data-pgc]') : null;
   if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pgPick(+c.dataset.pgc); }
 });
+
+
+/* ===========================================================================
+   TABLE DRESSING: presentation only. The head of each card table (and the
+   craps table): the dealer's chip tray, the table's name and main rule
+   printed in an arc, and a limits plaque. Every word comes from the rules in
+   tables.js and the floor limits (never typed in), so it can't drift from
+   the game being dealt. Nothing reads any of it.
+   =========================================================================== */
+
+const FT_INFO = {
+  bj: () => {
+    const t = BJ_TABLES[bjTable], r = t.rules, fb = !!r.push22;
+    return { name: fb ? 'FREE BET' : 'BLACKJACK',
+      rule: `Blackjack pays ${r.blackjackPays[0]} to ${r.blackjackPays[1]} · Dealer ${r.hitSoft17 ? 'hits' : 'stands on'} soft 17${fb ? ' · 22 pushes' : ''}`,
+      min: FLOOR[bjTable].min, max: tableMax(bjTable) };
+  },
+  tcp: () => ({ name: 'THREE CARD POKER', rule: 'Dealer plays with queen high or better', min: TABLE_RULES.tcp.minBet, max: econMaxBet() }),
+  pg: () => ({ name: 'PAI GOW POKER', rule: `Dealer sets the house way · ${Math.round(100 * (1 - TABLE_RULES.paigow.winPays[0] / TABLE_RULES.paigow.winPays[1]))}% commission on wins`, min: TABLE_RULES.paigow.minBet, max: econMaxBet() }),
+  bc: () => {
+    const B = TABLE_RULES.baccarat.bets;
+    return { name: 'BACCARAT', rule: `Banker pays ${B.banker.pays[0]} to ${B.banker.pays[1]} · Tie pays ${B.tie.pays[0]} to ${B.tie.pays[1]}`, min: B.player.min, max: econMaxBet() };
+  },
+  cr: () => {
+    const R2 = TABLE_RULES.craps;
+    return { name: 'CRAPS', rule: `Odds pay true odds · ${R2.oddsMax[4]}-${R2.oddsMax[5]}-${R2.oddsMax[6]}x behind the line`, min: R2.bets.pass.min, max: econMaxBet() };
+  },
+};
+const ftK = (n) => (n >= 1000 ? (n / 1000).toLocaleString() + 'K' : n.toLocaleString());
+/** The dealer's chip tray: ten columns of chips seen from the table, in the house colours. */
+function ftTray(k) {
+  const cols = [5, 25, 100, 500, 1000, 5, 25, 100, 500, 1000].map(v => CHIP_DENOMS.find(d => d.v === v));
+  let s = `<svg class="ft-tray" viewBox="0 0 300 40"><defs>
+    <linearGradient id="ftCh-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset=".5" stop-color="#8d95a0"/><stop offset="1" stop-color="#c9d0da"/></linearGradient>
+    <linearGradient id="ftCy-${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <pattern id="ftRg-${k}" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" fill-opacity=".3"/></pattern></defs>
+    <rect x="1" y="1" width="298" height="38" rx="5" fill="url(#ftCh-${k})" stroke="#2b3038"/>
+    <rect x="6" y="5" width="288" height="30" rx="3" fill="#15181d"/>`;
+  cols.forEach((d, i) => {
+    const x = 9 + i * 28.4;
+    s += `<rect x="${x}" y="7" width="25" height="26" rx="2" fill="${d.c}"/><rect x="${x}" y="7" width="25" height="26" rx="2" fill="url(#ftRg-${k})"/>` +
+      `<rect x="${x + 4}" y="7" width="3" height="26" fill="${d.e}" fill-opacity=".55"/><rect x="${x + 17}" y="7" width="3" height="26" fill="${d.e}" fill-opacity=".55"/>` +
+      `<rect x="${x}" y="7" width="25" height="26" rx="2" fill="url(#ftCy-${k})"/>`;
+  });
+  return s + '</svg>';
+}
+function feltTop(k) {
+  const i = FT_INFO[k]();
+  return ftTray(k) +
+    `<svg class="ft-arc" viewBox="0 0 600 80"><defs><path id="ftA1-${k}" d="M40 14 Q300 84 560 14"/><path id="ftA2-${k}" d="M8 30 Q300 104 592 30"/></defs>` +
+    `<text class="ft-name"><textPath href="#ftA1-${k}" startOffset="50%" text-anchor="middle">${i.name}</textPath></text>` +
+    `<text class="ft-rule"><textPath href="#ftA2-${k}" startOffset="50%" text-anchor="middle">${i.rule}</textPath></text></svg>` +
+    `<div class="ft-plaque"><b>Bets</b>Min <span>${ftK(i.min)}</span><br>Max <span>${ftK(i.max)}</span></div>`;
+}
+/** Draw the head of the table on screen (cheap: one innerHTML, only when the table or the limit changes). */
+let ftLast = {};
+function ftRender() {
+  const k = BJ_TABLES[S.game] ? 'bj' : S.game;
+  if (!FT_INFO[k]) return;
+  const el = $('ftop-' + k);
+  if (!el) return;
+  const html = feltTop(k);
+  if (ftLast[k] === html) return;
+  ftLast[k] = html;
+  el.innerHTML = html;
+}
 
 /* ===========================================================================
    BACCARAT: baccarat-core.js (BACCARAT) is the game, the same code
