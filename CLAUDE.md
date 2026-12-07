@@ -672,6 +672,10 @@ was considered and dropped by the owner.
 
 Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), craps (done), more slot machines (done), a vector-art
 visual overhaul, then shared tables.
+Owner's direction (2026-12-06): the 3D casino (see "3D table (test)" and the
+README's "The 3D casino" list, in order). First: the 3D table on real chips,
+driven by index.html's blackjack controller, the 3D code a renderer only.
+Shared tables come later, designed for the 3D seats.
 Friend lists: still undecided.
 
 Edge checks in both payout harnesses fail only beyond 4 standard errors

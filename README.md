@@ -398,6 +398,46 @@ and anything else is presentation only.
       polling over `fetch()`). Biggest item; same engine, same rules, and the
       deal is still indifferent to who is sitting there.
 
+### The 3D casino (next, owner's direction 2026-12-06)
+
+The goal: a game that feels like being in a casino. The light on the felt and
+the dark beyond it, the height of the chips, the cards, the sound, all
+together, with no real money anywhere. The test table (`table3d.html`)
+proved the direction: one blackjack table in three.js, seated, with a ghost
+dealer (cards slide out of the shoe on their own) and recorded sound. The
+owner tried dealer hands and didn't want them: **no visible dealer**.
+Desktop first. The same rules hold: presentation only, every card from the
+shared cores, nothing that decides a game lives in the 3D code.
+
+In order:
+
+- [ ] **Real chips at the 3D table.** The 3D table becomes a way to play
+      the real casino: index.html's blackjack controller (offline save,
+      online server, ledger, XP, quests, stars, tournaments) drives it, and
+      the 3D code only draws the round it's given. Practice chips go away.
+      Sit down from the blackjack tables and the floor map.
+- [ ] **Every blackjack table in 3D.** Low limit, high limit and Free Bet,
+      each felt printed from its own rules; the 21+3, Perfect Pairs and Pot
+      of Gold spots.
+- [ ] **Roulette in 3D.** A real wheel spinning, the ball running the rim
+      and dropping into the pocket the core already chose; chips on a 3D
+      layout.
+- [ ] **The other card tables.** Three Card Poker, baccarat, Pai Gow.
+- [ ] **Craps in 3D.** The long table; the dice tumble down it and land on
+      the roll that was already made.
+- [ ] **Choosing a table.** From the floor map: pick a game, see its tables
+      with their limits (and, once tables are shared, who's sitting), and
+      sit down. No walking. The same flow could later work on a phone.
+- [ ] **Other players at your table.** Shared online tables (above), built
+      for the 3D seats: friends' chips and cards at the other spots.
+- [ ] **Slot and video poker cabinets in 3D.**
+- [ ] **Sound everywhere.** The recordings in the 2D casino too; sounds for
+      the wheel, the dice and the slots (sources must be free to use, CC0
+      preferred).
+- [ ] **Polish.** Shop cosmetics on the 3D tables (felt, card backs), a
+      quality setting for slower computers, the big-win moment in 3D.
+- [ ] **Phones,** if a seated 3D view proves it works there.
+
 ## Extending it
 
 Every paytable and table rule is in `tables.js`. Change one, re-run the
