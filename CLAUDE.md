@@ -411,6 +411,30 @@ Tab icons are one SVG sprite at the top of `<body>` (`gi-<game>`); the map's
 details panel reuses them (`flIcon`). Felt colours stay a shop cosmetic
 (`--felt`); baccarat and craps set their own via `--felt` on their felt.
 
+## 3D table (test)
+
+`table3d.html` (owner's request, 2026-12-06): one blackjack table in 3D, a
+seated view, to find out whether 3D gives the feeling of being in a casino
+(the owner's vision: everything together, the chip heights, the dealer, the
+cards, the sound, selective bright lights). Desktop first; phones keep the
+2D page (a phone 3D view would be seated only: pick a game on the map, pick
+a table, sit; no walking).
+
+- three.js is approved by the owner (hard rule 4's deliberate decision) as a
+  LOCAL file: `vendor/three.min.js`, r159, the last release shipped as a
+  classic script, so the page still opens from file://. No CDN, no modules.
+- The page loads `blackjack-core.js` and `tables.js` like everything else;
+  it only renders. Rules and the felt's printing are read from
+  `TABLE_RULES.blackjack` / `floor.bj`, never typed in.
+- Practice chips only, under `casino.table3d.v1`, apart from the casino's
+  balance and economy while it's a test. The bank follows the same flow as
+  the page: wagers leave when made, `round.returned` is paid once
+  (`round.paid`), saved after every change, so a reload restores the hand.
+- Dealer test (owner prefers hands only): no visible dealer (done: cards
+  slide from the shoe and turn as they land), dealer hands, a full dealer.
+- Screenshots: headless Chrome draws few frames with software GL, so a shot
+  script calls `stepTweens(performance.now() + 1e7)` on an interval.
+
 ## Pai Gow Poker
 
 `paigow-core.js` (`PAIGOW`): the 53-card joker deck, hand values (`value5`
