@@ -34,6 +34,7 @@
   .corner a, .corner button { color: #e9dcb8; font-size: 13px; text-decoration: none; padding: 7px 11px;
     border-radius: 8px; background: rgba(12,10,14,.62); border: 1px solid rgba(214,178,94,.3); cursor: pointer; }
   .corner a:hover, .corner button:hover { border-color: rgba(241,217,143,.8); }
+  .corner button:disabled { opacity: .45; cursor: default; }
   .corner button.on { border-color: #f1d98f; color: #f1d98f; }
   .corner kbd { font: 11px system-ui; opacity: .55; margin-left: 4px; }
 
@@ -90,6 +91,8 @@
   <span id="pqLim"></span>
 </div>
 <div class="corner">
+  <button id="soundBtn" title="All sound on or off"></button>
+  <button id="roomBtn" title="The casino around you: other tables, now and then"></button>
   <button id="viewBtn" title="Lean in over your cards (V, or the mouse wheel)">Lean in <kbd>V</kbd></button>
   <button id="resetBtn" title="Start again with 1,000 practice chips">Reset practice chips</button>
   <a href="index.html">Back to the casino</a>
@@ -123,6 +126,7 @@
 <script src="blackjack-core.js"></script>
 <script src="tables.js"></script>
 <script src="sound.js"></script>
+<script src="casino-sounds.js"></script>
 <script>
 'use strict';
 /* ============================================================== RULES ======
@@ -136,6 +140,8 @@ const SAVE_KEY = 'casino.table3d.v1';
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString('en-US');
 const sfx = (name, ms, arg) => { if (typeof SFX === 'object') SFX.play(name, ms, arg); };
+// Recorded sounds (casino-sounds.js) are placed left/right by where they happen on the felt.
+const at = (x, vol) => ({ pan: Math.max(-1, Math.min(1, x / 0.9)) * 0.7, vol });
 
 $('pqRules').textContent = `${RULES.decks} decks · Blackjack pays ${RULES.blackjackPays[0]} to ${RULES.blackjackPays[1]} · ` +
   (RULES.hitSoft17 ? 'Dealer hits soft 17' : 'Dealer stands on all 17s');
@@ -744,7 +750,8 @@ async function deal(card, spot, up, ms) {
   const from = SHOE_MOUTH(), fromYaw = -Math.PI / 4;
   card.obj.position.copy(from); card.obj.rotation.y = fromYaw; card.inner.rotation.y = Math.PI;
   const jitter = (Math.random() - 0.5) * 0.05;
-  sfx('card');
+  sfx('card', 0, at(SHOE_AT.x, 0.9));
+  sfx('flip', ms * (up ? 0.85 : 0.9), at(spot.pos.x, up ? 0.7 : 0.5));   // and lands
   await tween(ms, (p, raw) => {
     card.obj.position.lerpVectors(from, spot.pos, p);
     card.obj.position.y += Math.sin(raw * Math.PI) * 0.012;
@@ -759,7 +766,7 @@ async function deal(card, spot, up, ms) {
   card.up = up;
 }
 async function flip(card) {
-  sfx('flip');
+  sfx('flip', 120, at(card.obj.position.x, 0.8));
   await tween(300, (p) => { card.inner.rotation.y = Math.PI * (1 - p); card.inner.position.y = Math.sin(p * Math.PI) * 0.04; });
   card.inner.position.y = 0; card.up = true;
 }
@@ -800,19 +807,19 @@ async function sync(r, action, chips) {
     const vh = view.hands[i], h = r.hands[i];
     if (!vh.bet) {
       const s = stake(h.doubled ? h.bet / 2 : h.bet);
-      s.position.copy(bankSpot()); scene.add(s); vh.bet = s; sfx('chip');
+      s.position.copy(bankSpot()); scene.add(s); vh.bet = s; sfx('chipStack', 260, at(betSpot(i, n).x));
       await slide(s, betSpot(i, n), 360);
       vh.staked = s.userData.amount;
     }
     if (h.bet > vh.staked) {
       const s = stake(h.bet - vh.staked);
-      s.position.copy(bankSpot()); scene.add(s); vh.dbl = s; sfx('chip');
+      s.position.copy(bankSpot()); scene.add(s); vh.dbl = s; sfx('chipStack', 260, at(betSpot(i, n).x));
       await slide(s, betSpot(i, n).add(new V3(0.045, 0, 0.01)), 360);
       vh.staked = h.bet;
     }
   }
   if (r.insurance && !view.ins) {
-    const s = stake(r.insurance); s.position.copy(bankSpot()); scene.add(s); view.ins = s; sfx('chip');
+    const s = stake(r.insurance); s.position.copy(bankSpot()); scene.add(s); view.ins = s; sfx('chipStack', 280);
     await slide(s, INS_SPOT, 380);
   }
   // new player cards, hand by hand
@@ -868,7 +875,7 @@ async function onDeal() {
   try {
     if (BJ.needsShuffle(st.shoe)) {
       st.shoe = BJ.newShoe(RULES); save();
-      say('Shuffling a fresh shoe'); sfx('shuffle'); renderDiscard(); await wait(1200);
+      say('Shuffling a fresh shoe'); sfx('shuffle', 0, at(SHOE_AT.x * 0.5)); renderDiscard(); await wait(1200);
     }
     const bet = pending;
     st.bank -= bet; st.last = bet;
@@ -939,13 +946,13 @@ async function settleRound() {
   for (let i = n - 1; i >= 0; i--) {
     const vh = view.hands[i], h = r.hands[i];
     if (h.outcome === 'bust' || h.outcome === 'lose') {
-      sfx('chip');
+      sfx('chipsCollect', 0, at(vh.bet ? vh.bet.position.x : 0));
       await Promise.all([vh.bet, vh.dbl].filter(Boolean).map(s => slide(s, TRAY.clone().add(new V3(0, 0.03, 0)), 420)));
       for (const s of [vh.bet, vh.dbl]) if (s) scene.remove(s);
       vh.bet = vh.dbl = null;
     } else if (h.returned > h.bet) {
       const s = stackOf(h.returned - h.bet);
-      s.position.copy(TRAY).add(new V3(0, 0.03, 0)); scene.add(s); vh.pay = s; sfx('chip');
+      s.position.copy(TRAY).add(new V3(0, 0.03, 0)); scene.add(s); vh.pay = s; sfx('chipStack', 330, at(betSpot(i, n).x));
       await slide(s, betSpot(i, n).add(new V3(-0.045, 0, 0.012)), 450);
     }
     await wait(120);
@@ -972,7 +979,8 @@ async function settleRound() {
   for (const vh of view.hands) for (const k of ['bet', 'dbl', 'pay']) if (vh[k]) mine.push(vh[k]);
   if (view.ins) mine.push(view.ins); if (view.insPay) mine.push(view.insPay);
   for (const s of mine) sweep.push(slide(s, bankSpot(), 520));
-  if (mine.length) sfx('chip', 300);
+  sfx('cardSweep', 0, at(-0.3, 0.8));
+  if (mine.length) sfx('chipsCollect', 280, at(BANK_X, 0.9));
   await Promise.all(sweep);
   for (const s of mine) rackReturn(s.userData.chips);
   clearView();
@@ -1026,7 +1034,7 @@ async function addChip(v) {
   const chips = rackTakeChip(v);
   if (!chips) return;
   renderBank();
-  const flying = stackFrom(chips); flying.position.copy(from); scene.add(flying); sfx('chip');
+  const flying = stackFrom(chips); flying.position.copy(from); scene.add(flying); sfx('chip', 200);
   const top = new V3(0, TH + (betGroup ? betGroup.userData.height : 0), BET_R);
   pendingChips.push(...chips); pending += v;
   refresh();
@@ -1036,7 +1044,7 @@ async function addChip(v) {
 }
 function clearBet() {
   if (busy || st.round || !pending) return;
-  rackReturn(pendingChips); pendingChips = []; sfx('chip');
+  rackReturn(pendingChips); pendingChips = []; sfx('chipsCollect');
   renderPendingBet(); renderBank(); say(''); refresh();
 }
 function rebet() {
@@ -1044,7 +1052,7 @@ function rebet() {
   rackReturn(pendingChips); pendingChips = [];
   const chips = rackTake(st.last);
   if (!chips) return;
-  pendingChips = chips; sfx('chip'); say('');
+  pendingChips = chips; sfx('chipStack'); say('');
   renderPendingBet(); renderBank(); refresh();
 }
 document.querySelectorAll('#playCtl button, #insCtl button').forEach(b => { b.onclick = () => onAct(b.dataset.a); });
@@ -1176,6 +1184,25 @@ if (st.round) {
 if (matchMedia('(pointer: coarse)').matches && innerWidth < 900) $('notice').classList.add('on');
 $('anyway').onclick = () => $('notice').classList.remove('on');
 $('viewBtn').onclick = toggleView;
+/* Sound: the table's own sounds, and the room (other tables around you,
+   quiet and a room away). Both start with your first click, as browsers require. */
+const PREF_KEY = 'casino.table3d.prefs.v1';
+const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || 'null') || {}; } catch (e) { return {}; } })();
+const roomOn = () => prefs.room !== false;
+function soundBtns() {
+  const on = typeof SFX === 'object' && SFX.isOn();
+  $('soundBtn').textContent = on ? 'Sound: on' : 'Sound: off';
+  $('roomBtn').textContent = roomOn() ? 'Room: on' : 'Room: off';
+  $('roomBtn').disabled = !on;
+  if (typeof SFX === 'object') SFX.ambient(on && roomOn() ? 'room' : null);
+}
+$('soundBtn').onclick = () => { if (typeof SFX === 'object') SFX.setOn(!SFX.isOn()); soundBtns(); };
+$('roomBtn').onclick = () => {
+  prefs.room = !roomOn();
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { /* not saved */ }
+  soundBtns();
+};
+soundBtns();
 </script>
 </body>
 </html>
