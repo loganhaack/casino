@@ -34,6 +34,8 @@
   .corner a, .corner button { color: #e9dcb8; font-size: 13px; text-decoration: none; padding: 7px 11px;
     border-radius: 8px; background: rgba(12,10,14,.62); border: 1px solid rgba(214,178,94,.3); cursor: pointer; }
   .corner a:hover, .corner button:hover { border-color: rgba(241,217,143,.8); }
+  .corner button.on { border-color: #f1d98f; color: #f1d98f; }
+  .corner kbd { font: 11px system-ui; opacity: .55; margin-left: 4px; }
 
   .label { position: fixed; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
     font: 600 14px system-ui, sans-serif; padding: 3px 9px; border-radius: 999px;
@@ -43,9 +45,10 @@
   .label.bust { color: #ff9c8f; }
   .label.bj { color: #f1d98f; }
 
-  #msg { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); text-align: center;
-    font: 600 19px Georgia, serif; color: #f6e7b8; text-shadow: 0 2px 10px #000, 0 0 2px #000; pointer-events: none;
-    min-height: 1.4em; white-space: nowrap; }
+  #msg { position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%); text-align: center;
+    font: 600 18px Georgia, serif; color: #f6e7b8; text-shadow: 0 1px 6px #000; pointer-events: none;
+    white-space: nowrap; padding: 6px 16px; border-radius: 999px; background: rgba(8,7,9,.62); }
+  #msg:empty { display: none; }
   .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 18px 18px; display: flex; align-items: center;
     justify-content: center; gap: 22px; background: linear-gradient(transparent, rgba(0,0,0,.7) 45%); }
   .bank { position: absolute; left: 20px; bottom: 20px; font-size: 13px; color: #bfb49b; line-height: 1.5; }
@@ -87,6 +90,7 @@
   <span id="pqLim"></span>
 </div>
 <div class="corner">
+  <button id="viewBtn" title="Lean in over your cards (V, or the mouse wheel)">Lean in <kbd>V</kbd></button>
   <button id="resetBtn" title="Start again with 1,000 practice chips">Reset practice chips</button>
   <a href="index.html">Back to the casino</a>
 </div>
@@ -144,7 +148,10 @@ $('pqLim').textContent = `Min ${fmt(LIMIT.min)} · Max ${fmt(PRACTICE_MAX)} (pra
    a reload can't lose or repeat a wager. */
 const roundJSON = (r) => r && JSON.parse(JSON.stringify(r, (k, v) => k === 'rules' ? undefined : v));
 function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ bank: st.bank, shoe: st.shoe, round: roundJSON(st.round), last: st.last })); }
+  // chips on the betting spot but not yet bet are saved back in the rack
+  const rack = Object.assign({}, st.rack);
+  for (const v of pendingChips) rack[v] = (rack[v] || 0) + 1;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ bank: st.bank, shoe: st.shoe, round: roundJSON(st.round), last: st.last, rack })); }
   catch (e) { /* storage blocked: the table still plays */ }
 }
 function load() {
@@ -156,8 +163,8 @@ function load() {
   } catch (e) { return null; }
 }
 const st = load() || { bank: BUY_IN, shoe: BJ.newShoe(RULES), round: null, last: 0 };
-let pending = 0;          // the bet being built: UI only until Deal
-let shownBank = st.bank;  // the number on screen: catches up after the chips land
+let pendingChips = [];    // the chips on your spot, in the order you put them there: UI only until Deal
+let pending = 0;          // their total
 let busy = false;
 
 /* ============================================================== THREE ======
@@ -176,7 +183,16 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x060508);
 scene.fog = new THREE.Fog(0x060508, 5, 22);
 const camera = new THREE.PerspectiveCamera(46, 1, 0.03, 80);
-const CAM = new V3(0, 1.25, 1.50), LOOK = new V3(0, 0.76, 0.02);
+// Two views, blended: sitting back (the room) and leaning in over your cards (V, or the mouse wheel).
+const VIEWS = [
+  { cam: new V3(0, 1.25, 1.50), look: new V3(0, 0.76, 0.02) },
+  { cam: new V3(0, 1.40, 1.16), look: new V3(0, 0.78, 0.52) },
+];
+const CAM = new V3(), LOOK = new V3();
+let lean = 0, leanTo = 0;
+function viewBtn() { const b = $('viewBtn'); b.classList.toggle('on', leanTo > 0.5); b.firstChild.textContent = leanTo > 0.5 ? 'Sit back ' : 'Lean in '; }
+function toggleView() { leanTo = leanTo > 0.5 ? 0 : 1; viewBtn(); }
+addEventListener('wheel', (e) => { leanTo = Math.max(0, Math.min(1, leanTo + (e.deltaY > 0 ? 0.25 : -0.25))); viewBtn(); }, { passive: true });
 
 function canvasTex(w, h, draw, opts) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -344,30 +360,35 @@ function chipMesh(v) {
   m.rotation.y = Math.random() * Math.PI * 2;   // decoration only
   return m;
 }
-/** One stack of `amount`, largest chips at the bottom, as a dealer builds it. */
-function stackOf(amount) {
-  const g = new THREE.Group(); let k = 0;
-  for (const { d, n } of breakdown(amount)) for (let i = 0; i < n; i++, k++) {
-    const m = chipMesh(d.v);
+/** A stack of these chips, bottom first. userData.chips says which: they go back to your rack. */
+function stackFrom(chips) {
+  const g = new THREE.Group();
+  chips.forEach((v, k) => {
+    const m = chipMesh(v);
     m.position.set((Math.random() - 0.5) * 0.0012, CHIP_H / 2 + k * CHIP_H, (Math.random() - 0.5) * 0.0012);
     g.add(m);
-  }
-  g.userData.amount = amount;
-  g.userData.height = k * CHIP_H;
+  });
+  g.userData.chips = chips.slice();
+  g.userData.amount = chips.reduce((t, v) => t + v, 0);
+  g.userData.height = chips.length * CHIP_H;
   return g;
 }
+/** A stack of `amount` as the dealer pays it: largest chips at the bottom. */
+const stackOf = (amount) => stackFrom(breakdown(amount).flatMap(({ d, n }) => Array(n).fill(d.v)));
 
 /* ---- The dealer's chip tray: rows of chips on edge ---- */
 const TRAY = new V3(0, TH, 0.075);
 {
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.026, 0.125), new THREE.MeshStandardMaterial({ color: 0x121014, roughness: 0.3, metalness: 0.3 }));
+  // the tray's top sits level with the middle of the rows, so you see the chips' upper halves, as in a real tray
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.125), new THREE.MeshStandardMaterial({ color: 0x2a2026, roughness: 0.35, metalness: 0.35 }));
   tray.position.set(0, TH + 0.004, 0.075); tray.receiveShadow = true; scene.add(tray);
   const rows = [5000, 1000, 1000, 500, 500, 100, 100, 100, 25, 25, 25, 5, 5];
   rows.forEach((v, i) => {
     const d = DENOMS.find(x => x.v === v);
     const side = chipSide(d); side.wrapS = side.wrapT = THREE.RepeatWrapping; side.repeat.set(1, 30);
-    const row = new THREE.Mesh(new THREE.CylinderGeometry(CHIP_R, CHIP_R, 0.105, 28, 1, true),
-      new THREE.MeshStandardMaterial({ map: side, roughness: 0.5 }));
+    const face = CHIP_MATS[v][1];
+    const row = new THREE.Mesh(new THREE.CylinderGeometry(CHIP_R, CHIP_R, 0.105, 28, 1, false),
+      [new THREE.MeshStandardMaterial({ map: side, roughness: 0.5 }), face, face]);
     row.rotation.x = Math.PI / 2;
     row.position.set(-0.27 + i * 0.045, TH + 0.019, 0.075);
     row.castShadow = true; scene.add(row);
@@ -619,12 +640,14 @@ function place(card, spot, up) {
 
 /* ---- The bank: your chips in stacks in front of you ---- */
 let bankGroup = null, betGroup = null;
+const PILE_TOP = {};   // denomination -> where the top chip of its last pile is (for chips leaving it)
 function renderBank() {
   if (bankGroup) scene.remove(bankGroup);
   bankGroup = new THREE.Group();
   const cols = [];
-  for (const { d, n } of breakdownForRack(shownBank - pending)) for (let left = n; left > 0; left -= 20) cols.push({ d, n: Math.min(20, left) });
+  for (const d of DENOMS) for (let left = st.rack[d.v] || 0; left > 0; left -= 20) cols.push({ d, n: Math.min(20, left) });
   const shown = cols.slice(0, 16);
+  for (const k of Object.keys(PILE_TOP)) delete PILE_TOP[k];
   shown.forEach((col, i) => {
     const x = BANK_X + i * 0.044;
     for (let k = 0; k < col.n; k++) {
@@ -632,14 +655,63 @@ function renderBank() {
       m.position.set(x + (Math.random() - 0.5) * 0.001, TH + CHIP_H / 2 + k * CHIP_H, BANK_Z + (Math.random() - 0.5) * 0.001);
       bankGroup.add(m);
     }
+    PILE_TOP[col.d.v] = new V3(x, TH + CHIP_H / 2 + (col.n - 1) * CHIP_H, BANK_Z);
   });
   scene.add(bankGroup);
-  $('bank').textContent = fmt(shownBank - pending);
+  $('bank').textContent = fmt(rackTotal(st.rack));
   $('bet').textContent = fmt(pending || betOnTable());
+}
+
+/* ---- The rack: the chips in front of you, by denomination ----------------
+   Its total is always your chips not on the table: bets take real chips out
+   of it (a 100 chip when you put down a 100), payouts come back as the chips
+   the dealer paid. When exact chips run out you get change, as the dealer
+   would give it: one bigger chip broken into the next size down. */
+const rackTotal = (r) => DENOMS.reduce((t, d) => t + d.v * (r[d.v] || 0), 0);
+function rackFill(amount) {
+  const r = {};
+  for (const { d, n } of breakdownForRack(amount)) r[d.v] = n;
+  return r;
+}
+/** Change one chip of value v into chips of the next size down. */
+function rackBreak(v) {
+  const i = DENOMS.findIndex(d => d.v === v), next = DENOMS[i + 1];
+  st.rack[v]--;
+  st.rack[next.v] = (st.rack[next.v] || 0) + v / next.v;   // every ratio in the palette is whole
+}
+/** Take chips worth `amount`, biggest that fit first, changing a bigger chip when needed. Returns their values, or null. */
+function rackTake(amount) {
+  const taken = []; let left = amount;
+  for (;;) {
+    for (const d of DENOMS) while ((st.rack[d.v] || 0) > 0 && d.v <= left) { st.rack[d.v]--; left -= d.v; taken.push(d.v); }
+    if (!left) return taken;
+    const big = DENOMS.slice().reverse().find(d => d.v > left && st.rack[d.v] > 0);
+    if (!big) { for (const v of taken) st.rack[v]++; return null; }
+    rackBreak(big.v);
+  }
+}
+/** One chip of value v for the betting spot: that chip if you have one, else change, else smaller chips. */
+function rackTakeChip(v) {
+  if (!(st.rack[v] > 0)) {
+    for (;;) {
+      const big = DENOMS.slice().reverse().find(d => d.v > v && st.rack[d.v] > 0);
+      if (!big) break;
+      rackBreak(big.v);
+      if (st.rack[v] > 0) break;
+    }
+  }
+  if (st.rack[v] > 0) { st.rack[v]--; return [v]; }
+  return rackTake(v);
+}
+function rackReturn(chips) { for (const v of chips) st.rack[v] = (st.rack[v] || 0) + 1; }
+/** The rack must add up to the chips not on the table; if it doesn't (an old save), deal a fresh one. */
+function rackCheck() {
+  const expect = st.bank - (st.round && st.round.paid ? st.round.returned : 0);
+  if (!st.rack || typeof st.rack !== 'object' || rackTotal(st.rack) !== expect) st.rack = rackFill(expect);
 }
 /**
  * The chips you hold, as a player at a table would: mostly mid-size chips
- * rather than the fewest. Display only; the number is shownBank.
+ * rather than the fewest. Used for a new rack (buy-in, reset, an old save).
  */
 function breakdownForRack(amount) {
   const out = [];
@@ -660,7 +732,8 @@ function betOnTable() {
 function renderPendingBet() {
   if (betGroup) scene.remove(betGroup);
   betGroup = null;
-  if (pending > 0) { betGroup = stackOf(pending); betGroup.position.copy(betSpot(0, 1)); scene.add(betGroup); }
+  pending = pendingChips.reduce((t, v) => t + v, 0);
+  if (pending > 0) { betGroup = stackFrom(pendingChips); betGroup.position.copy(betSpot(0, 1)); scene.add(betGroup); }
 }
 
 /* ============================================================== MOTION =====
@@ -700,8 +773,14 @@ async function moveCard(card, spot, ms) {
 }
 
 /** Bring the drawn round up to the core's round, dealing whatever is new. */
-async function sync(r, action) {
+async function sync(r, action, chips) {
   const n = r.hands.length;
+  const stake = (amount) => {   // the chips you put up for a split, double or insurance
+    const ok = chips && chips.reduce((t, v) => t + v, 0) === amount;
+    const s = ok ? stackFrom(chips) : stackOf(amount);
+    chips = null;
+    return s;
+  };
   if (action === 'split') {
     // The second card of the active hand becomes the next hand, with its own stack.
     const src = view.hands[splitFrom];
@@ -720,20 +799,20 @@ async function sync(r, action) {
   for (let i = 0; i < n; i++) {
     const vh = view.hands[i], h = r.hands[i];
     if (!vh.bet) {
-      const s = stackOf(h.doubled ? h.bet / 2 : h.bet);
+      const s = stake(h.doubled ? h.bet / 2 : h.bet);
       s.position.copy(bankSpot()); scene.add(s); vh.bet = s; sfx('chip');
       await slide(s, betSpot(i, n), 360);
       vh.staked = s.userData.amount;
     }
     if (h.bet > vh.staked) {
-      const s = stackOf(h.bet - vh.staked);
+      const s = stake(h.bet - vh.staked);
       s.position.copy(bankSpot()); scene.add(s); vh.dbl = s; sfx('chip');
       await slide(s, betSpot(i, n).add(new V3(0.045, 0, 0.01)), 360);
       vh.staked = h.bet;
     }
   }
   if (r.insurance && !view.ins) {
-    const s = stackOf(r.insurance); s.position.copy(bankSpot()); scene.add(s); view.ins = s; sfx('chip');
+    const s = stake(r.insurance); s.position.copy(bankSpot()); scene.add(s); view.ins = s; sfx('chip');
     await slide(s, INS_SPOT, 380);
   }
   // new player cards, hand by hand
@@ -758,7 +837,7 @@ async function sync(r, action) {
   }
 }
 let splitFrom = 0;
-const bankSpot = () => new V3(BANK_X + 0.04, TH, BANK_Z);
+const bankSpot = () => new V3(BANK_X + 0.04, TH + 0.02, BANK_Z);
 
 /** The opening deal: player, dealer up, player, dealer hole. */
 async function openingDeal(r) {
@@ -782,7 +861,9 @@ function totalText(cards) {
 }
 
 async function onDeal() {
-  if (busy || st.round || !betOk()) return;
+  if (busy || st.round) return;
+  if (!pending && st.last && canRebet()) { rebet(); await wait(250); }   // Deal with an empty spot repeats your last bet
+  if (!betOk()) { refresh(); return; }
   busy = true;
   try {
     if (BJ.needsShuffle(st.shoe)) {
@@ -792,12 +873,12 @@ async function onDeal() {
     const bet = pending;
     st.bank -= bet; st.last = bet;
     st.round = BJ.startRound(st.shoe, bet, RULES);
-    pending = 0; shownBank = st.bank; save();
+    pendingChips = []; pending = 0; save();
     renderBank(); say('');
     await openingDeal(st.round);
     if (st.round.phase !== 'insurance') await sync(st.round);
     await afterAction();
-  } finally { busy = false; refresh(); }
+  } finally { free(); }
 }
 
 async function onAct(action) {
@@ -810,12 +891,31 @@ async function onAct(action) {
     const before = r.wagered;
     splitFrom = r.active;
     BJ.act(r, st.shoe, action, st.bank);
-    st.bank -= r.wagered - before;
-    shownBank = st.bank; save();
+    const cost = r.wagered - before;
+    st.bank -= cost;
+    const chips = cost ? rackTake(cost) : null;
+    if (cost && !chips) rackCheck();   // can't happen while the rack adds up; rebuild rather than lose track
+    save();
     renderBank();
-    await sync(r, action);
+    await sync(r, action, chips);
     await afterAction();
-  } finally { busy = false; refresh(); }
+  } finally { free(); }
+}
+
+/* Clicks that arrive while the table is busy wait their turn; a click during
+   the pause after a hand ends the pause. */
+const queue = [];
+let holdEnd = null;
+function whenFree(fn) {
+  if (!busy) return fn();
+  if (st.round && st.round.phase === 'done') { queue.push(fn); if (holdEnd) holdEnd(); refresh(); }
+}
+async function free() {
+  busy = false; refresh();
+  while (queue.length && !busy) await queue.shift()();
+}
+function hold(ms) {
+  return new Promise(res => { const t = setTimeout(done, ms); function done() { clearTimeout(t); holdEnd = null; res(); } holdEnd = done; });
 }
 
 async function afterAction() {
@@ -862,7 +962,8 @@ async function settleRound() {
   }
   say(outcomeText(r));
   if (r.net > 0) sfx('win', 0, r.net >= r.wagered * 1.5 ? 2 : 1);
-  await wait(1500);
+  refresh();
+  await hold(queue.length ? 0 : 2600);
   // sweep: cards to the discard holder, your chips back to you
   const sweep = [];
   const allCards = view.dealer.concat(...view.hands.map(h => h.cards));
@@ -873,9 +974,11 @@ async function settleRound() {
   for (const s of mine) sweep.push(slide(s, bankSpot(), 520));
   if (mine.length) sfx('chip', 300);
   await Promise.all(sweep);
+  for (const s of mine) rackReturn(s.userData.chips);
   clearView();
-  st.round = null; save();
-  shownBank = st.bank;
+  st.round = null;
+  rackCheck();
+  save();
   renderDiscard(); renderBank();
 }
 
@@ -893,7 +996,12 @@ const say = (t) => { $('msg').textContent = t; };
 
 /* ============================================================== CONTROLS === */
 const CHIP_BTNS = [5, 25, 100, 500];
-const betOk = () => pending >= LIMIT.min && pending <= PRACTICE_MAX && pending % STEP === 0 && pending <= st.bank;
+const betError = (amt) => amt < LIMIT.min ? `The minimum bet is ${fmt(LIMIT.min)}.`
+  : amt > PRACTICE_MAX ? `The most you can bet here is ${fmt(PRACTICE_MAX)}.`
+  : amt % STEP ? `Bets go in steps of ${STEP}, so a blackjack always pays whole chips: add ${STEP - amt % STEP} more.`
+  : amt > st.bank ? 'Not enough chips.' : '';
+const betOk = () => pending > 0 && !betError(pending);
+const canRebet = () => st.last > 0 && !betError(st.last) && rackTotal(st.rack) + pending >= st.last;
 {
   const box = $('betCtl');
   for (const v of CHIP_BTNS) {
@@ -901,56 +1009,81 @@ const betOk = () => pending >= LIMIT.min && pending <= PRACTICE_MAX && pending %
     b.className = 'chipbtn'; b.dataset.v = v;
     b.style.cssText = `--c:${d.c};--e:${d.e};--i:#f1ede3;--t:${d.c}`;
     b.innerHTML = `<span>${d.t}</span>`;
-    b.onclick = () => addChip(v);
+    b.onclick = () => whenFree(() => addChip(v));
     box.appendChild(b);
   }
   for (const [id, label, fn] of [['clear', 'Clear', clearBet], ['rebet', 'Rebet', rebet], ['dealBtn', 'Deal', onDeal]]) {
     const b = document.createElement('button'); b.id = id; b.innerHTML = label + (id === 'dealBtn' ? '<kbd>Space</kbd>' : '');
     if (id === 'dealBtn') b.className = 'go';
-    b.onclick = fn; box.appendChild(b);
+    b.onclick = () => whenFree(fn); box.appendChild(b);
   }
 }
 async function addChip(v) {
-  if (busy || st.round || pending + v > Math.min(PRACTICE_MAX, st.bank)) return;
-  // a chip leaves your stacks and lands on the spot
-  const m = chipMesh(v), top = new V3(0, TH + CHIP_H / 2 + (betGroup ? betGroup.userData.height : 0), BET_R);
-  m.position.copy(bankSpot()).y += 0.03; scene.add(m); sfx('chip');
-  pending += v; renderBank(); refresh();
-  await slide(m, top, 260);
-  scene.remove(m);
-  renderPendingBet();
+  if (busy || st.round || pending + v > PRACTICE_MAX || rackTotal(st.rack) < v) return;
+  if (!pending) say('');
+  // the chip leaves the top of its own pile and lands on your spot
+  const from = (PILE_TOP[v] || bankSpot()).clone();
+  const chips = rackTakeChip(v);
+  if (!chips) return;
+  renderBank();
+  const flying = stackFrom(chips); flying.position.copy(from); scene.add(flying); sfx('chip');
+  const top = new V3(0, TH + (betGroup ? betGroup.userData.height : 0), BET_R);
+  pendingChips.push(...chips); pending += v;
+  refresh();
+  await slide(flying, top, 240);
+  scene.remove(flying);
+  renderPendingBet(); refresh();
 }
-function clearBet() { if (busy || st.round) return; pending = 0; renderPendingBet(); renderBank(); refresh(); }
+function clearBet() {
+  if (busy || st.round || !pending) return;
+  rackReturn(pendingChips); pendingChips = []; sfx('chip');
+  renderPendingBet(); renderBank(); say(''); refresh();
+}
 function rebet() {
-  if (busy || st.round || !st.last) return;
-  pending = Math.min(st.last, st.bank, PRACTICE_MAX); sfx('chip'); renderPendingBet(); renderBank(); refresh();
+  if (busy || st.round || !canRebet()) return;
+  rackReturn(pendingChips); pendingChips = [];
+  const chips = rackTake(st.last);
+  if (!chips) return;
+  pendingChips = chips; sfx('chip'); say('');
+  renderPendingBet(); renderBank(); refresh();
 }
 document.querySelectorAll('#playCtl button, #insCtl button').forEach(b => { b.onclick = () => onAct(b.dataset.a); });
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); st.round ? null : onDeal(); }
+  if (k === ' ') { e.preventDefault(); whenFree(() => st.round ? null : onDeal()); }
+  if (k === 'v') toggleView();
   const map = { h: 'hit', s: 'stand', d: 'double', p: 'split' };
   if (map[k]) onAct(map[k]);
 });
 $('resetBtn').onclick = () => {
   if (busy) return;
   if (!confirm('Start again with 1,000 practice chips? This only resets this test table.')) return;
-  clearView(); st.bank = BUY_IN; st.round = null; st.shoe = BJ.newShoe(RULES); st.last = 0; pending = 0; shownBank = st.bank;
+  clearView(); st.bank = BUY_IN; st.round = null; st.shoe = BJ.newShoe(RULES); st.last = 0;
+  pendingChips = []; st.rack = rackFill(BUY_IN);
   save(); renderPendingBet(); renderDiscard(); renderBank(); say(''); refresh();
 };
 
 function refresh() {
   const r = st.round, phase = r ? r.phase : 'bet';
-  $('betCtl').classList.toggle('on', !r);
+  const betting = !r || phase === 'done';   // after a hand you can bet the next one straight away
+  $('betCtl').classList.toggle('on', betting);
   $('playCtl').classList.toggle('on', phase === 'player');
   $('insCtl').classList.toggle('on', phase === 'insurance');
-  if (!r) {
-    $('dealBtn').disabled = busy || !betOk();
-    $('clear').disabled = busy || !pending;
-    $('rebet').disabled = busy || !st.last || pending === st.last || st.bank < LIMIT.min;
-    document.querySelectorAll('.chipbtn').forEach(b => { b.disabled = busy || pending + +b.dataset.v > Math.min(PRACTICE_MAX, st.bank); });
-    if (!busy && !pending && !$('msg').textContent) say(st.bank < LIMIT.min ? 'Out of practice chips: reset them in the corner.' : 'Place your bet');
+  if (betting) {
+    const held = !!r;   // the last hand is still on the felt: clicks wait for the sweep
+    const have = rackTotal(st.rack) + (held && r.paid ? r.returned : 0);
+    $('dealBtn').disabled = pending ? !betOk() : !canRebet() && !(held && st.last && have >= st.last);
+    $('dealBtn').firstChild.textContent = pending || !st.last ? 'Deal' : `Deal ${fmt(st.last)}`;
+    $('clear').disabled = held || !pending;
+    $('rebet').disabled = held || !canRebet() || pending === st.last;
+    document.querySelectorAll('.chipbtn').forEach(b => { b.disabled = pending + +b.dataset.v > PRACTICE_MAX || have < +b.dataset.v; });
+    if (!held && !busy) {
+      const err = pending ? betError(pending) : '';
+      if (err) say(err);
+      else if (!pending && !$('msg').textContent) say(st.bank < LIMIT.min ? 'Out of practice chips: reset them in the corner.' : 'Place your bet');
+      else if (pending && betOk() && /steps of|minimum|most you can/.test($('msg').textContent)) say('');
+    }
   } else {
     const legal = BJ.legalActions(r, st.bank);
     document.querySelectorAll('#playCtl button, #insCtl button').forEach(b => { b.disabled = busy || !legal[b.dataset.a]; });
@@ -1018,9 +1151,11 @@ addEventListener('resize', resize);
 function frame(now) {
   stepTweens(now);
   mouse.x += (mouse.tx - mouse.x) * 0.04; mouse.y += (mouse.ty - mouse.y) * 0.04;
-  const t = now / 1000;
-  camera.position.set(CAM.x + mouse.x * 0.07, CAM.y - mouse.y * 0.035 + Math.sin(t * 0.7) * 0.0025, CAM.z);
-  camera.lookAt(LOOK.x + mouse.x * 0.05, LOOK.y - mouse.y * 0.03, LOOK.z);
+  lean += (leanTo - lean) * 0.08;
+  const t = now / 1000, e = easeInOut(lean), sway = 1 - 0.6 * e;
+  CAM.lerpVectors(VIEWS[0].cam, VIEWS[1].cam, e); LOOK.lerpVectors(VIEWS[0].look, VIEWS[1].look, e);
+  camera.position.set(CAM.x + mouse.x * 0.07 * sway, CAM.y - mouse.y * 0.035 * sway + Math.sin(t * 0.7) * 0.0025, CAM.z);
+  camera.lookAt(LOOK.x + mouse.x * 0.05 * sway, LOOK.y - mouse.y * 0.03 * sway, LOOK.z);
   for (const b of BOKEH) b.s.material.opacity = b.base * (0.75 + 0.25 * Math.sin(t * b.sp + b.ph));
   renderer.render(scene, camera);
   drawLabels();
@@ -1028,6 +1163,7 @@ function frame(now) {
 }
 
 resize();
+rackCheck();
 restore();
 renderDiscard();
 renderBank();
@@ -1035,10 +1171,11 @@ refresh();
 requestAnimationFrame(frame);
 if (st.round) {
   busy = true;
-  (st.round.phase === 'done' ? settleRound() : afterAction()).finally(() => { busy = false; refresh(); });
+  (st.round.phase === 'done' ? settleRound() : afterAction()).finally(free);
 }
 if (matchMedia('(pointer: coarse)').matches && innerWidth < 900) $('notice').classList.add('on');
 $('anyway').onclick = () => $('notice').classList.remove('on');
+$('viewBtn').onclick = toggleView;
 </script>
 </body>
 </html>

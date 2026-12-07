@@ -430,6 +430,17 @@ a table, sit; no walking).
   balance and economy while it's a test. The bank follows the same flow as
   the page: wagers leave when made, `round.returned` is paid once
   (`round.paid`), saved after every change, so a reload restores the hand.
+- Your chips are a real rack (`st.rack`, counts per denomination, saved):
+  clicking a chip button takes THAT chip (change from a bigger one only
+  when you have none), bets/doubles/splits/insurance take real chips
+  (`rackTake`), and every stack carries `userData.chips` so the sweep
+  returns exactly the chips on the felt. `rackTotal(rack)` always equals
+  the chips not on the table; `rackCheck()` rebuilds it if a save disagrees.
+- Owner feedback (2026-12-06): Deal must never be mysteriously off. An
+  off-step bet says what to add (`betError`); Deal with an empty spot
+  repeats the last bet; clicks during the pause after a hand end the pause
+  and run (`whenFree` queue). "Lean in" (V / mouse wheel) blends the camera
+  to an overhead view of your cards (`VIEWS`).
 - Dealer test (owner prefers hands only): no visible dealer (done: cards
   slide from the shoe and turn as they land), dealer hands, a full dealer.
 - Screenshots: headless Chrome draws few frames with software GL, so a shot
