@@ -441,8 +441,13 @@ a table, sit; no walking).
   repeats the last bet; clicks during the pause after a hand end the pause
   and run (`whenFree` queue). "Lean in" (V / mouse wheel) blends the camera
   to an overhead view of your cards (`VIEWS`).
-- Dealer test (owner prefers hands only): no visible dealer (done: cards
-  slide from the shoe and turn as they land), dealer hands, a full dealer.
+- Dealer test (owner prefers hands only): a corner toggle (`prefs.dealer`,
+  `casino.table3d.prefs.v1`) switches between the dealer's HANDS (default)
+  and no dealer (cards slide and turn on their own). Hands are built from
+  primitives (palm, three-joint fingers, thumb, white cuff, dark jacket
+  sleeve fading into the dark toward a shoulder point; no body). `withHand()`
+  makes a hand take hold of a card/stack and travel with it; `handTo` moves
+  carry a token so a newer move takes over. A full dealer is optional, not built.
 - Screenshots: headless Chrome draws few frames with software GL, so a shot
   script calls `stepTweens(performance.now() + 1e7)` on an interval.
 

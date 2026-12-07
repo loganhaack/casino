@@ -90,6 +90,7 @@
   <span id="pqLim"></span>
 </div>
 <div class="corner">
+  <button id="dealerBtn" title="Compare: the dealer's hands, or no dealer at all"></button>
   <button id="viewBtn" title="Lean in over your cards (V, or the mouse wheel)">Lean in <kbd>V</kbd></button>
   <button id="resetBtn" title="Start again with 1,000 practice chips">Reset practice chips</button>
   <a href="index.html">Back to the casino</a>
@@ -736,6 +737,126 @@ function renderPendingBet() {
   if (pending > 0) { betGroup = stackFrom(pendingChips); betGroup.position.copy(betSpot(0, 1)); scene.add(betGroup); }
 }
 
+/* ============================================================== HANDS ======
+   The dealer's hands (owner's pick, 2026-12-06: hands only; the body stays
+   in the dark). A palm, four three-joint fingers and a thumb, a shirt cuff,
+   and a dark jacket sleeve that fades into the dark toward the dealer. A hand travels with the
+   card or chips it moves; it never decides anything. Off = "no dealer":
+   cards and chips move on their own. */
+const PREF_KEY = 'casino.table3d.prefs.v1';
+const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || 'null') || {}; } catch (e) { return {}; } })();
+const handsOn = () => prefs.dealer !== 'none';
+const skin = new THREE.MeshStandardMaterial({ color: 0xc08a66, roughness: 0.58 });
+const cuffMat = new THREE.MeshStandardMaterial({ color: 0xf1eee6, roughness: 0.75 });
+const sleeveFade = canvasTex(4, 128, (g, w, h) => {
+  const grd = g.createLinearGradient(0, 0, 0, h);   // canvas top = the sleeve's far end, toward the dealer
+  grd.addColorStop(0, '#000'); grd.addColorStop(0.6, '#fff'); grd.addColorStop(1, '#fff');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+});
+sleeveFade.colorSpace = THREE.NoColorSpace;
+const SLEEVE_L = 0.42;
+function makeFinger(lens, r) {
+  const base = new THREE.Group(), joints = [];
+  let parent = base;
+  lens.forEach((L, k) => {
+    const j = new THREE.Group();
+    if (k) j.position.z = lens[k - 1];
+    parent.add(j);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r * (1 - k * 0.09), L, 4, 12), skin);
+    m.rotation.x = Math.PI / 2; m.position.z = L / 2; m.castShadow = true;
+    j.add(m); joints.push(j); parent = j;
+  });
+  return { base, joints };
+}
+/** side +1: the dealer's left hand, on your right, by the shoe. -1: the dealer's right hand. */
+function makeHand(side) {
+  const root = new THREE.Group();   // the palm's centre; fingers along +z, palm down
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), skin);
+  palm.scale.set(0.040, 0.0135, 0.046); palm.castShadow = true;
+  const back = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), skin);   // the heel of the hand
+  back.scale.set(0.034, 0.016, 0.03); back.position.set(0, 0.001, -0.028); back.castShadow = true;
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.05, 18), skin);
+  wrist.rotation.x = Math.PI / 2; wrist.scale.z = 0.66; wrist.position.set(0, 0.003, -0.06);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.028, 22), cuffMat);
+  cuff.rotation.x = Math.PI / 2; cuff.scale.z = 0.8; cuff.position.set(0, 0.004, -0.092); cuff.castShadow = true;
+  root.add(palm, back, wrist, cuff);
+  const FINGERS = [   // index, middle, ring, little: from the thumb side outward
+    { x: -0.025, lens: [0.023, 0.016, 0.012], r: 0.0079, z: 0.036 },
+    { x: -0.0085, lens: [0.026, 0.018, 0.013], r: 0.0083, z: 0.040 },
+    { x: 0.0085, lens: [0.024, 0.017, 0.012], r: 0.0078, z: 0.038 },
+    { x: 0.024, lens: [0.019, 0.013, 0.011], r: 0.0067, z: 0.031 },
+  ];
+  const fingers = FINGERS.map(f => {
+    const fg = makeFinger(f.lens, f.r);
+    fg.base.position.set(-side * f.x, 0.002, f.z);   // the thumb side faces the table's middle
+    fg.base.rotation.y = -side * f.x * 1.6;          // a slight natural spread
+    root.add(fg.base); return fg;
+  });
+  const thumb = makeFinger([0.026, 0.02], 0.0092);
+  thumb.base.position.set(side * 0.032, -0.004, -0.012);
+  thumb.base.rotation.set(0.15, side * 0.85, 0);
+  root.add(thumb.base);
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.036, SLEEVE_L, 22, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x1b1a1f, roughness: 0.72, alphaMap: sleeveFade, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  scene.add(root, sleeve);
+  const rest = new V3(side * 0.37, TH + 0.03, -0.01);   // just outside the tray
+  return { side, root, sleeve, fingers, thumb, rest, pos: rest.clone(), curl: 0.45, tok: 0,
+           shoulder: new V3(side * 0.25, TH + 0.2, -0.62) };
+}
+const HANDS = { 1: makeHand(1), '-1': makeHand(-1) };
+const handFor = (x) => HANDS[x >= 0 ? 1 : -1];
+const CARD_GRIP = { back: 0.078, lift: 0.017, curl: 0.12 };
+const CHIP_GRIP = { back: 0.05, lift: 0.012, curl: 0.85 };
+const fwdOf = (h, at) => { const f = new V3(at.x - h.shoulder.x, 0, at.z - h.shoulder.z); return f.lengthSq() ? f.normalize() : f.set(0, 0, 1); };
+/** Where the palm goes to hold something at `at`: behind it, on the dealer's side, fingertips over it. */
+function gripAt(h, at, o) {
+  const f = fwdOf(h, at);
+  return new V3(at.x - f.x * o.back, at.y + o.lift + (o.height || 0), at.z - f.z * o.back);
+}
+/** Move a hand; a newer move on the same hand takes over from an older one. */
+function handTo(h, pos, curl, ms) {
+  const tok = ++h.tok, p0 = h.pos.clone(), c0 = h.curl;
+  return tween(ms, (p) => { if (h.tok !== tok) return; h.pos.lerpVectors(p0, pos, p); h.curl = c0 + (curl - c0) * p; });
+}
+function handLift(h) {
+  const f = fwdOf(h, h.pos);
+  return handTo(h, new V3(h.pos.x - f.x * 0.05, h.pos.y + 0.045, h.pos.z - f.z * 0.05), 0.35, 240);
+}
+function handsRest() { if (handsOn()) for (const h of Object.values(HANDS)) handTo(h, h.rest, 0.45, 520); }
+/**
+ * Run `move` (which starts the tweens moving obj, and returns their promise);
+ * with hands on, a hand first takes hold of obj, travels with it, then lets go.
+ */
+async function withHand(h, obj, o, ms, move) {
+  if (!handsOn()) return move();
+  await handTo(h, gripAt(h, obj.position, o), o.curl, 230);
+  const tok = ++h.tok;
+  const follow = tween(ms, () => { if (h.tok === tok) h.pos.copy(gripAt(h, obj.position, o)); }, (x) => x);
+  await Promise.all([move(), follow]);
+  handLift(h);
+}
+function handsUpdate(t) {
+  const on = handsOn();
+  for (const h of Object.values(HANDS)) {
+    h.root.visible = h.sleeve.visible = on;
+    if (!on) continue;
+    const resting = h.pos.distanceToSquared(h.rest) < 1e-5;
+    h.root.position.copy(h.pos);
+    if (resting) h.root.position.y += Math.sin(t * 1.1 + h.side) * 0.0015;
+    const f = fwdOf(h, h.pos);
+    h.root.rotation.set(0.1 + h.curl * 0.12, Math.atan2(f.x, f.z), h.side * 0.1, 'YXZ');
+    const bend = [0.55, 0.85, 0.65];
+    for (const fg of h.fingers) fg.joints.forEach((j, k) => { j.rotation.x = 0.08 + h.curl * bend[k]; });
+    h.thumb.joints.forEach((j, k) => { j.rotation.x = 0.1 + h.curl * 0.35 * (k + 1); });
+    // the sleeve: from the cuff back toward the dealer's shoulder, fading out
+    h.root.updateMatrixWorld();
+    const w = h.root.localToWorld(new V3(0, 0.004, -0.1));
+    const dir = h.shoulder.clone().sub(w).normalize();
+    h.sleeve.position.copy(w).addScaledVector(dir, SLEEVE_L / 2);
+    h.sleeve.quaternion.setFromUnitVectors(new V3(0, 1, 0), dir);
+  }
+}
+
 /* ============================================================== MOTION =====
    The "ghost" dealer: cards slide out of the shoe and turn as they land;
    chips glide. Nothing here knows a card before the core has dealt it. */
@@ -743,22 +864,36 @@ async function deal(card, spot, up, ms) {
   ms = ms || 430;
   const from = SHOE_MOUTH(), fromYaw = -Math.PI / 4;
   card.obj.position.copy(from); card.obj.rotation.y = fromYaw; card.inner.rotation.y = Math.PI;
-  const jitter = (Math.random() - 0.5) * 0.05;
-  sfx('card');
-  await tween(ms, (p, raw) => {
+  const jitter = (Math.random() - 0.5) * 0.05, hands = handsOn();
+  // with a dealer, the card slides face down under the fingers and is turned where it lands;
+  // without one it turns in flight
+  const slideIt = () => { sfx('card'); return tween(ms, (p, raw) => {
     card.obj.position.lerpVectors(from, spot.pos, p);
-    card.obj.position.y += Math.sin(raw * Math.PI) * 0.012;
+    if (!hands) card.obj.position.y += Math.sin(raw * Math.PI) * 0.012;
     card.obj.rotation.y = fromYaw + (spot.yaw + jitter - fromYaw) * p;
-    if (up) {
+    if (up && !hands) {
       const f = Math.max(0, Math.min(1, (raw - 0.3) / 0.6));
       card.inner.rotation.y = Math.PI * (1 - easeInOut(f));
       card.inner.position.y = Math.sin(f * Math.PI) * 0.035;
     }
-  }, easeOut);
+  }, easeOut); };
+  await withHand(HANDS[1], card.obj, CARD_GRIP, ms, slideIt);
   card.inner.position.y = 0;
+  if (up && hands) await turn(card, 230);
   card.up = up;
 }
+async function turn(card, ms) {
+  sfx('flip');
+  await tween(ms, (p) => { card.inner.rotation.y = Math.PI * (1 - p); card.inner.position.y = Math.sin(p * Math.PI) * 0.03; });
+  card.inner.position.y = 0; card.up = true;
+}
 async function flip(card) {
+  if (handsOn()) {
+    const h = HANDS[-1];
+    await handTo(h, gripAt(h, card.obj.position, CARD_GRIP), 0.2, 260);
+    handLift(h);
+    return turn(card, 300);
+  }
   sfx('flip');
   await tween(300, (p) => { card.inner.rotation.y = Math.PI * (1 - p); card.inner.position.y = Math.sin(p * Math.PI) * 0.04; });
   card.inner.position.y = 0; card.up = true;
@@ -766,6 +901,11 @@ async function flip(card) {
 async function slide(obj, to, ms) {
   const from = obj.position.clone();
   await tween(ms || 380, (p, raw) => { obj.position.lerpVectors(from, to, p); obj.position.y += Math.sin(raw * Math.PI) * 0.02; }, easeInOut);
+}
+/** The dealer moves a stack of chips: by hand, or on its own with no dealer. */
+function dealerSlide(stack, to, ms) {
+  const h = handFor((stack.position.x + to.x) / 2);
+  return withHand(h, stack, Object.assign({ height: stack.userData.height }, CHIP_GRIP), ms, () => slide(stack, to, ms));
 }
 async function moveCard(card, spot, ms) {
   const from = card.obj.position.clone(), y0 = card.obj.rotation.y;
@@ -920,6 +1060,7 @@ function hold(ms) {
 
 async function afterAction() {
   const r = st.round;
+  if (r.phase !== 'done') handsRest();
   if (r.phase === 'insurance') { say(`Insurance? It costs ${fmt(r.baseBet / 2)} and pays 2 to 1.`); return; }
   if (r.phase === 'player') {
     say(r.hands.length > 1 ? `Hand ${r.active + 1} of ${r.hands.length}` : '');
@@ -940,13 +1081,13 @@ async function settleRound() {
     const vh = view.hands[i], h = r.hands[i];
     if (h.outcome === 'bust' || h.outcome === 'lose') {
       sfx('chip');
-      await Promise.all([vh.bet, vh.dbl].filter(Boolean).map(s => slide(s, TRAY.clone().add(new V3(0, 0.03, 0)), 420)));
+      for (const s of [vh.bet, vh.dbl]) if (s) await dealerSlide(s, TRAY.clone().add(new V3(0, 0.03, 0)), 420);
       for (const s of [vh.bet, vh.dbl]) if (s) scene.remove(s);
       vh.bet = vh.dbl = null;
     } else if (h.returned > h.bet) {
       const s = stackOf(h.returned - h.bet);
       s.position.copy(TRAY).add(new V3(0, 0.03, 0)); scene.add(s); vh.pay = s; sfx('chip');
-      await slide(s, betSpot(i, n).add(new V3(-0.045, 0, 0.012)), 450);
+      await dealerSlide(s, betSpot(i, n).add(new V3(-0.045, 0, 0.012)), 450);
     }
     await wait(120);
   }
@@ -954,12 +1095,13 @@ async function settleRound() {
     if (r.insuranceReturned > 0) {
       const s = stackOf(r.insuranceReturned - r.insurance);
       s.position.copy(TRAY); scene.add(s); view.insPay = s;
-      await slide(s, INS_SPOT.clone().add(new V3(-0.045, 0, 0)), 420);
+      await dealerSlide(s, INS_SPOT.clone().add(new V3(-0.045, 0, 0)), 420);
     } else {
-      await slide(view.ins, TRAY.clone().add(new V3(0, 0.03, 0)), 420);
+      await dealerSlide(view.ins, TRAY.clone().add(new V3(0, 0.03, 0)), 420);
       scene.remove(view.ins); view.ins = null;
     }
   }
+  handsRest();
   say(outcomeText(r));
   if (r.net > 0) sfx('win', 0, r.net >= r.wagered * 1.5 ? 2 : 1);
   refresh();
@@ -967,7 +1109,10 @@ async function settleRound() {
   // sweep: cards to the discard holder, your chips back to you
   const sweep = [];
   const allCards = view.dealer.concat(...view.hands.map(h => h.cards));
-  for (const c of allCards) sweep.push(moveCard(c, { pos: DISCARD_AT.clone().add(new V3(0, 0.12, 0)), yaw: Math.PI / 4 }, 520));
+  const gather = () => Promise.all(allCards.map(c => moveCard(c, { pos: DISCARD_AT.clone().add(new V3(0, 0.12, 0)), yaw: Math.PI / 4 }, 560)));
+  // the dealer's right hand gathers the cards into the discard holder
+  const lead = (view.hands[0] && view.hands[0].cards[0]) || allCards[0];
+  if (lead) sweep.push(withHand(HANDS[-1], lead.obj, CARD_GRIP, 560, gather));
   const mine = [];
   for (const vh of view.hands) for (const k of ['bet', 'dbl', 'pay']) if (vh[k]) mine.push(vh[k]);
   if (view.ins) mine.push(view.ins); if (view.insPay) mine.push(view.insPay);
@@ -976,6 +1121,7 @@ async function settleRound() {
   await Promise.all(sweep);
   for (const s of mine) rackReturn(s.userData.chips);
   clearView();
+  handsRest();
   st.round = null;
   rackCheck();
   save();
@@ -1157,6 +1303,7 @@ function frame(now) {
   camera.position.set(CAM.x + mouse.x * 0.07 * sway, CAM.y - mouse.y * 0.035 * sway + Math.sin(t * 0.7) * 0.0025, CAM.z);
   camera.lookAt(LOOK.x + mouse.x * 0.05 * sway, LOOK.y - mouse.y * 0.03 * sway, LOOK.z);
   for (const b of BOKEH) b.s.material.opacity = b.base * (0.75 + 0.25 * Math.sin(t * b.sp + b.ph));
+  handsUpdate(t);
   renderer.render(scene, camera);
   drawLabels();
   requestAnimationFrame(frame);
@@ -1176,6 +1323,14 @@ if (st.round) {
 if (matchMedia('(pointer: coarse)').matches && innerWidth < 900) $('notice').classList.add('on');
 $('anyway').onclick = () => $('notice').classList.remove('on');
 $('viewBtn').onclick = toggleView;
+function dealerBtn() { $('dealerBtn').textContent = handsOn() ? 'Dealer: hands' : 'Dealer: none'; }
+$('dealerBtn').onclick = () => {
+  prefs.dealer = handsOn() ? 'none' : 'hands';
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { /* not saved */ }
+  for (const h of Object.values(HANDS)) { h.tok++; h.pos.copy(h.rest); h.curl = 0.45; }
+  dealerBtn();
+};
+dealerBtn();
 </script>
 </body>
 </html>
