@@ -369,6 +369,9 @@
     10: [[0, .2], [2, .2], [1, .31], [0, .4], [2, .4], [0, .6], [2, .6], [1, .69], [0, .8], [2, .8]],
   };
   const faceTex = {};
+  // Paper under the table's spotlight: matte (no hot specular spot) and toned down a little so
+  // white card stock doesn't clip to pure white and wash out the pips (owner: glare on the cards).
+  const CARD_TINT = new THREE.Color(0xcfc9be);
   function cardFace(c) {
     if (faceTex[c]) return faceTex[c];
     const rank = c % 13, suit = (c / 13) | 0, r = RANKS[rank], s = SUITS[suit];
@@ -417,7 +420,7 @@
     g.strokeStyle = 'rgba(255,230,200,.6)'; g.lineWidth = 2; roundRect(g, 22, 22, w - 44, h - 44, 7); g.stroke();
   });
   const cardGeo = new THREE.PlaneGeometry(CARD_W, CARD_H);
-  const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.6, alphaTest: 0.5 });
+  const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.85, alphaTest: 0.5 });
   const faceMats = {};
   /**
    * A card: obj carries position and yaw; inner lays it flat and flips it
@@ -436,7 +439,7 @@
     return { c, obj, inner, face, up: false };
   }
   function faceMatOf(c) {
-    return faceMats[c] || (faceMats[c] = new THREE.MeshStandardMaterial({ map: cardFace(c), roughness: 0.55, alphaTest: 0.5 }));
+    return faceMats[c] || (faceMats[c] = new THREE.MeshStandardMaterial({ map: cardFace(c), color: CARD_TINT, roughness: 0.92, alphaTest: 0.5 }));
   }
   /** Give a face-down card its face once it's known (the hole card, at the end of the hand). */
   function reveal(card, c) {
