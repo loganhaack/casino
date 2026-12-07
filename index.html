@@ -251,7 +251,8 @@
     border-radius: 999px; background: rgba(0,0,0,.28); border: 1px solid rgba(232,193,74,.55); letter-spacing: .02em; }
   .sit3d button:hover:not(:disabled) { background: rgba(232,193,74,.12); border-color: var(--chip); }
   .sit3d button:disabled { opacity: .6; cursor: progress; }
-  @media (pointer: coarse), (max-width: 760px) { .sit3d { display: none; } }   /* 3D is desktop first */
+  @media (pointer: coarse), (max-width: 760px) { .sit3d, .fl3d { display: none; } }   /* 3D is desktop first */
+  .fl3d { margin-left: 6px; }
   .msg {
     margin-top: 14px; padding: 11px 14px; border-radius: 8px;
     background: rgba(0,0,0,.3); font-size: 14px; min-height: 42px;
@@ -2847,8 +2848,8 @@ function bjSettle(r, prefix) {
    table3d.js draws the blackjack table you're at in 3D (desktop). It is a
    renderer only: every deal and action goes through bjDeal / bjAct (online:
    the server), every chip through this controller, exactly as in 2D. Its
-   files load only when you sit down. Side bets come to the 3D table next;
-   until then a 3D deal is the main bet only (your side-bet settings stay). */
+   files load only when you sit down. A 3D deal sets the table's bets
+   (TS().bet / TS().side) exactly as the 2D spots would. */
 const bj3dOpen = () => typeof T3D === 'object' && T3D.isOpen();
 /** Which round the table is on: a new deal changes it, the settlement of that deal doesn't. */
 const bj3dId = () => TS().stats.rounds + (TS().round ? 1 : 0);
@@ -2861,13 +2862,15 @@ const BJ3D_HOST = {
   rack: () => Object.assign({}, rackSync(bankroll())),
   setRack(r) { RACK[rackMode()] = Object.assign({}, r); rackSave(); },
   shoe: () => TS().shoe ? { pos: TS().shoe.pos, size: TS().shoe.cards.length, csm: !!TS().shoe.csm } : null,
-  lastBet: () => TS().bet,
-  async deal(amount) {
-    const ts = TS(), before = bj3dId(), bet = ts.bet, side = ts.side;
-    ts.bet = amount; ts.side = {};
-    try { await bjDeal(); } finally { ts.side = side; }
+  lastBet: () => ({ main: TS().bet, side: Object.assign({}, TS().side) }),
+  /** Deal these bets: they become the table's bets (TS().bet / TS().side), as if set in 2D. */
+  async deal(main, side) {
+    const ts = TS(), before = bj3dId(), bet = ts.bet, was = Object.assign({}, ts.side);
+    ts.bet = main;
+    for (const k of BJ_SIDE_KEYS) ts.side[k] = (side && side[k]) || 0;
+    await bjDeal();
     const ok = bj3dId() !== before;
-    if (!ok) ts.bet = bet;
+    if (!ok) { ts.bet = bet; Object.assign(ts.side, was); }
     return ok;
   },
   act: (a) => bjAct(a),
@@ -3642,7 +3645,8 @@ function flInfo(t) {
   el.innerHTML = `<div class="fl-card2">${flIcon(t.key)}<div class="tx"><div class="nm">${t.name}${t.room ? ` <span class="rm">&middot; ${t.room}</span>` : ''}` +
     `${t.tag ? ` <span class="fl-badge">${t.tag}</span>` : ''}</div>` +
     `<div class="lim">${t.lim}</div><div class="hd">${t.head}</div><div class="ed${t.worse ? ' worse' : ''}">${t.edge}</div></div>` +
-    `<button class="btn-sm" data-flgo="${t.key}">Sit down</button></div>`;
+    `<button class="btn-sm" data-flgo="${t.key}">Sit down</button>` +
+    (BJ_TABLES[t.key] ? `<button class="btn-sm fl3d" data-flgo3d="${t.key}" title="Sit at this table in 3D">In 3D</button>` : '') + '</div>';
 }
 
 /** Click / tap / key on the map. A mouse click sits you down; a first tap on a touch screen shows the details. */
@@ -7831,6 +7835,8 @@ $('rlWheels').onclick = (e) => {
   lob.addEventListener('click', (e) => {
     const go = e.target && e.target.closest ? e.target.closest('[data-flgo]') : null;
     if (go) { flSel = null; lobbyGo(go.dataset.flgo); return; }
+    const go3 = e.target && e.target.closest ? e.target.closest('[data-flgo3d]') : null;
+    if (go3) { flSel = null; lobbyGo(go3.dataset.flgo3d); if (BJ_TABLES[S.game]) bj3dEnter(); return; }
     const g = spotOf(e);
     if (g) flActivate(g.dataset.fl);
   });

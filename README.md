@@ -419,10 +419,13 @@ In order:
       the hole card stays unknown until the server reveals it). Practice
       chips are gone. All four blackjack tables play, each felt printed
       from its own rules (Free Bet's "dealer 22 pushes").
-- [ ] **Every blackjack table in 3D, complete.** The 21+3, Perfect Pairs and
-      Pot of Gold spots (a 3D deal is the main bet only until then), Free
-      Bet's free-double / free-split chips (the house's, a different
-      colour), and sitting down from the floor map.
+- [x] **Every blackjack table in 3D, complete.** Side-bet spots printed
+      from each table's rules (Pairs and 21+3 on the main floor and low
+      limit, Pot of Gold at Free Bet): click a spot (or "Chips go on") to
+      bet it; the dealer settles Pairs and 21+3 right after the deal.
+      Free doubles and free splits put the house's gold FREE button on
+      the felt, and each one drops a Pot of Gold coin. "In 3D" on the
+      floor map's details panel sits you straight down.
 - [ ] **Roulette in 3D.** A real wheel spinning, the ball running the rim
       and dropping into the pocket the core already chose; chips on a 3D
       layout.

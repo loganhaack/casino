@@ -451,8 +451,16 @@ a table, sit; no walking).
   given its face by `reveal()` at the end. `bjSettle`'s win sound and big
   win popup wait for the 3D result (`T3D.afterSettle`). Never add game
   logic to table3d.js.
-- Side bets aren't on the 3D felt yet (item 2): `deal()` clears
-  `TS().side` for the 3D deal and restores it after.
+- Side bets (item 2, done): spots from `sideSpots(rules)` (the felt prints
+  them; `target` is where chip clicks go: click a spot or the "Chips go on"
+  buttons). Chips on spots wait in `pend` (spot -> chips) until Deal;
+  `host.deal(main, side)` sets `TS().bet` / `TS().side` and calls
+  `bjDeal()` (restored if refused), so 2D and 3D share the bets and Rebet.
+  Pairs / 21+3 are shown settled right after the deal (`settleDealtSides`;
+  the money still moves at `settle()`), Pot of Gold at the end. Free Bet's
+  house chips (`h.free`) are a gold FREE button (`lammer`), Pot of Gold
+  coins are `coin()`; both go back to the tray, never to your stacks.
+  "In 3D" on the floor map panel (`data-flgo3d`) sits you down.
 - Your chips are the casino's rack (`RACK[rackMode()]`, the 2D tray's):
   clicking a chip button takes THAT chip from a local copy (change from a
   bigger one only when you have none); at Deal the copy becomes the rack
@@ -691,9 +699,9 @@ was considered and dropped by the owner.
 Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), craps (done), more slot machines (done), a vector-art
 visual overhaul, then shared tables.
 Owner's direction (2026-12-06): the 3D casino (see "3D table" and the
-README's "The 3D casino" list, in order). Item 1 (real chips, the page's
-controller driving a renderer) is done; next, item 2: side-bet spots,
-Free Bet's house chips, sitting down from the floor map.
+README's "The 3D casino" list, in order). Items 1 (real chips, the page's
+controller driving a renderer) and 2 (side bets, Free Bet house chips,
+sit from the map) are done; next, item 3: roulette in 3D.
 Shared tables come later, designed for the 3D seats.
 Friend lists: still undecided.
 

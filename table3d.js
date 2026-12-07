@@ -63,6 +63,13 @@
   #t3-wrap .bank { position: absolute; left: 20px; bottom: 20px; font-size: 13px; color: #bfb49b; line-height: 1.5; }
   #t3-wrap .bank b { color: #f4ecd6; font-size: 17px; font-weight: 600; margin-left: 4px; }
   #t3-wrap .bank small { display: block; font-size: 11.5px; color: #8f866f; }
+  #t3-wrap .spots { position: absolute; right: 20px; bottom: 22px; display: none; flex-direction: column; gap: 6px; align-items: stretch; z-index: 1; }
+  #t3-wrap .spots.on { display: flex; }
+  #t3-wrap .spots small { font-size: 11.5px; color: #8f866f; text-align: center; }
+  #t3-wrap .spots button { font: 600 13px system-ui, sans-serif; color: #e9dcb8; padding: 7px 12px; border-radius: 8px; cursor: pointer;
+    background: rgba(12,10,14,.62); border: 1px solid rgba(214,178,94,.3); }
+  #t3-wrap .spots button:hover { border-color: rgba(241,217,143,.8); }
+  #t3-wrap .spots button.on { border-color: #f1d98f; color: #1d1406; background: linear-gradient(#e6c86e, #b58e3a); }
   #t3-wrap .ctl { display: none; gap: 10px; align-items: center; }
   #t3-wrap .ctl.on { display: flex; }
   #t3-wrap .ctl button { font: 600 15px system-ui, sans-serif; color: #f4ecd6; min-width: 92px; padding: 11px 16px;
@@ -96,6 +103,7 @@
     </div>
     <div id="t3-labels"></div>
     <div id="t3-msg"></div>
+    <div class="spots" id="t3-spots"></div>
     <div class="bar">
       <div class="bank"><span id="t3-mode"></span><b id="t3-bank">0</b><br>Bet<b id="t3-bet">0</b></div>
       <div class="ctl" id="t3-betCtl"></div>
@@ -221,6 +229,7 @@
     g.strokeStyle = 'rgba(236,214,150,.75)'; g.lineWidth = 3;
     for (const rr of [INS_R - 0.03, INS_R + 0.03]) { g.beginPath(); g.arc(C, C, rr * PX, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); }
     if (rules.insurance) arcText(g, C, 'INSURANCE PAYS 2 TO 1', INS_R * PX, '600 25px Georgia, serif', ink, 5);
+  drawSideSpots(g, C, rules);
     SEAT_ANGLES.forEach((a, i) => {
       const x = C + BET_R * PX * Math.cos(a), y = C + BET_R * PX * Math.sin(a);
       g.lineWidth = i === ME ? 5 : 3.5;
@@ -591,24 +600,93 @@
   }
   const dealerSpot = (j) => ({ pos: new V3(-0.085 + j * 0.086, TH + 0.0009 + j * 0.0003, 0.265), yaw: 0 });
   const betSpot = (i, n) => new V3(handX(i, n), TH, BET_R);
+  const dblSpot = (i, n) => betSpot(i, n).add(new V3(0.045, 0, 0.01));
+  const paySpot = (i, n) => betSpot(i, n).add(new V3(-0.045, 0, 0.012));
   const INS_SPOT = new V3(0, TH, INS_R);
   const BANK_Z = 0.935, BANK_X = 0.12;
   const bankSpot = () => new V3(BANK_X + 0.04, TH + 0.02, BANK_Z);
+  const trayTop = () => TRAY.clone().add(new V3(0, 0.03, 0));
 
-  /** What's drawn: the round it belongs to (id), its cards and chip stacks per hand. */
-  let view = { id: null, settled: false, active: 0, hands: [], dealer: [], ins: null, insPay: null };
+  /* ---- Side bets: small printed spots beside your main spot, from the rules ----
+     Left of the main spot first, then right. A table offers what its rules
+     have a paytable for (main floor: Pairs and 21+3; Free Bet: Pot of Gold). */
+  const SIDE_KEYS = ['perfectPairs', 'twentyOnePlus3', 'potOfGold'];
+  const SIDE_PRINT = { perfectPairs: 'PAIRS', twentyOnePlus3: '21+3', potOfGold: 'POT OF GOLD' };
+  const SIDE_NAME = { perfectPairs: 'Perfect Pairs', twentyOnePlus3: '21+3', potOfGold: 'Pot of Gold' };
+  const SIDE_SHORT = { main: 'Bet', perfectPairs: 'Pairs', twentyOnePlus3: '21+3', potOfGold: 'Pot of Gold' };
+  const CAT_NAME = { perfect: 'Perfect pair', colored: 'Colored pair', mixed: 'Mixed pair', suitedTrips: 'Suited trips',
+    straightFlush: 'Straight flush', trips: 'Three of a kind', straight: 'Straight', flush: 'Flush' };
+  const catName = (c) => CAT_NAME[c] || (/^coins(\d)$/.test(c) ? c.slice(5) + (c === 'coins1' ? ' coin' : ' coins') : c);
+  const SIDE_R = 0.03;
+  function sideSpots(rules) {
+    const at = [new V3(-0.1, TH, 0.865), new V3(0.1, TH, 0.865)], out = {};
+    SIDE_KEYS.filter(k => rules[k]).forEach((k, i) => { if (at[i]) out[k] = at[i]; });
+    return out;
+  }
+  let SIDES = {};   // the open table's side spots
+  /** Print the side spots (called from feltDraw). */
+  function drawSideSpots(g, C, rules) {
+    const sp = sideSpots(rules);
+    for (const k of Object.keys(sp)) {
+      const x = C + sp[k].x * PX, y = C + sp[k].z * PX;
+      g.strokeStyle = 'rgba(236,214,150,.8)';
+      g.lineWidth = 3; g.beginPath(); g.arc(x, y, SIDE_R * PX, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, SIDE_R * PX - 6, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(236,214,150,.9)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '600 15px Georgia, serif';
+      g.fillText(SIDE_PRINT[k], x, y + SIDE_R * PX + 14);
+    }
+  }
+
+  /* ---- House chips: Free Bet's free doubles and splits, and Pot of Gold coins ----
+     Not yours: the dealer puts them out and takes them back; they never reach
+     your stacks. */
+  const LAMMER_TEX = {};
+  const lammerSide = new THREE.MeshStandardMaterial({ color: 0xd9b23c, roughness: 0.35, metalness: 0.3 });
+  const lammerGeo = new THREE.CylinderGeometry(CHIP_R * 1.06, CHIP_R * 1.06, CHIP_H * 1.3, 40);
+  function lammer(amount) {
+    const top = LAMMER_TEX[amount] || (LAMMER_TEX[amount] = new THREE.MeshStandardMaterial({ roughness: 0.4, map: canvasTex(256, 256, (g, w) => {
+      const C = w / 2;
+      g.fillStyle = '#e8c24a'; g.beginPath(); g.arc(C, C, C, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#7a5a10'; g.lineWidth = 6; g.beginPath(); g.arc(C, C, C * 0.86, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#3d2a00'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '800 64px system-ui, sans-serif'; g.fillText('FREE', C, C - 26);
+      g.font = '700 50px system-ui, sans-serif'; g.fillText(fmt(amount), C, C + 36);
+    }) }));
+    const m = new THREE.Mesh(lammerGeo, [lammerSide, top, top]);
+    m.castShadow = true; m.position.y = CHIP_H * 0.65;
+    const grp = new THREE.Group(); grp.add(m);
+    grp.userData = { amount, chips: [], house: true };
+    return grp;
+  }
+  const coinGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.0022, 28);
+  const coinMat = new THREE.MeshStandardMaterial({ color: 0xf0c040, roughness: 0.25, metalness: 0.85 });
+  function coin() { const m = new THREE.Mesh(coinGeo, coinMat); m.castShadow = true; return m; }
+
+  /** What's drawn: the round it belongs to (id), its cards and chip stacks per hand and side bet. */
+  const blankView = (id) => ({ id: id === undefined ? null : id, settled: false, active: 0, hands: [], dealer: [],
+    ins: null, insPay: null, side: {}, coins: [] });
+  const blankHand = () => ({ cards: [], bet: null, dbl: null, free: null, pay: null, staked: 0, freeShown: 0 });
+  let view = blankView();
+  function viewObjects() {
+    const out = [];
+    for (const h of view.hands) { for (const c of h.cards) out.push(c.obj); for (const k of ['bet', 'dbl', 'free', 'pay']) if (h[k]) out.push(h[k]); }
+    for (const c of view.dealer) out.push(c.obj);
+    for (const s of Object.values(view.side)) for (const k of ['stack', 'pay']) if (s[k]) out.push(s[k]);
+    out.push(view.ins, view.insPay, ...view.coins);
+    return out.filter(Boolean);
+  }
   function clearView(id) {
-    for (const h of view.hands) { for (const c of h.cards) scene.remove(c.obj); for (const k of ['bet', 'dbl', 'pay']) if (h[k]) scene.remove(h[k]); }
-    for (const c of view.dealer) scene.remove(c.obj);
-    if (view.ins) scene.remove(view.ins);
-    if (view.insPay) scene.remove(view.insPay);
-    view = { id: id === undefined ? null : id, settled: false, active: 0, hands: [], dealer: [], ins: null, insPay: null };
+    for (const o of viewObjects()) scene.remove(o);
+    view = blankView(id);
   }
   const onFelt = () => view.dealer.length > 0 || view.hands.some(h => h.cards.length);
   function place(card, spot, up) {
     card.obj.position.copy(spot.pos); card.obj.rotation.y = spot.yaw + (Math.random() - 0.5) * 0.04;
     card.inner.rotation.y = up ? 0 : Math.PI; card.up = up;
   }
+  const freeSpot = (i, n, vh) => vh.bet ? dblSpot(i, n) : betSpot(i, n);
+  const put = (obj, pos) => { obj.position.copy(pos); scene.add(obj); return obj; };
 
   /* ---- Your chips: the casino's own rack (the 2D tray's), in stacks ----------
      rack: counts per denomination, the host's RACK for this mode. While you
@@ -617,9 +695,17 @@
      and that copy becomes the casino's rack at the deal. During a hand's
      settlement it stays as it was until your chips are swept back. */
   let rack = {}, frozen = false;
-  let pendingChips = [], pending = 0;
+  // Chips on the spots, not yet bet (UI only until Deal): spot ('main' or a side key) -> chip values.
+  let pend = { main: [] }, pendGroups = {}, target = 'main';
+  const pendSum = (k) => (pend[k] || []).reduce((t, v) => t + v, 0);
+  const pendTotal = () => Object.keys(pend).reduce((t, k) => t + pendSum(k), 0);
+  function pendBet() {
+    const side = {};
+    for (const k of Object.keys(SIDES)) if (pendSum(k)) side[k] = pendSum(k);
+    return { main: pendSum('main'), side };
+  }
   const rackTotal = (r) => DENOMS.reduce((t, d) => t + d.v * (r[d.v] || 0), 0);
-  function syncRack() { if (!frozen && !pendingChips.length && host) rack = host.rack(); }
+  function syncRack() { if (!frozen && !pendTotal() && host) rack = host.rack(); }
   function rackBreak(v) {
     const i = DENOMS.findIndex(d => d.v === v), next = DENOMS[i + 1];
     rack[v]--;
@@ -651,7 +737,7 @@
   }
   function rackReturn(chips) { for (const v of chips) rack[v] = (rack[v] || 0) + 1; }
 
-  let bankGroup = null, betGroup = null;
+  let bankGroup = null;
   const PILE_TOP = {};   // denomination -> the top chip of its last pile (where a chip leaves from)
   function renderBank() {
     if (bankGroup) scene.remove(bankGroup);
@@ -670,15 +756,24 @@
       PILE_TOP[col.d.v] = new V3(x, TH + CHIP_H / 2 + (col.n - 1) * CHIP_H, BANK_Z);
     });
     scene.add(bankGroup);
-    $('bank').textContent = fmt(rackTotal(rack));
-    const s = host && host.state();
-    $('bet').textContent = fmt(pending || (s && s.live ? s.round.wagered : 0));
+    renderBankNumber();
   }
-  function renderPendingBet() {
-    if (betGroup) scene.remove(betGroup);
-    betGroup = null;
-    pending = pendingChips.reduce((t, v) => t + v, 0);
-    if (pending > 0) { betGroup = stackFrom(pendingChips); betGroup.position.copy(betSpot(0, 1)); scene.add(betGroup); }
+  const spotPos = (k) => k === 'main' ? betSpot(0, 1) : SIDES[k];
+  function renderPending() {
+    for (const g of Object.values(pendGroups)) scene.remove(g);
+    pendGroups = {};
+    for (const k of Object.keys(pend)) if (pend[k].length && spotPos(k)) pendGroups[k] = put(stackFrom(pend[k]), spotPos(k));
+  }
+  /* The spot your chips go on: a soft gold ring on the felt (click a spot, or the buttons). */
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.18, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffdf8a, transparent: true, opacity: 0.55, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
+  function renderTarget(show) {
+    const p = spotPos(target);
+    ring.visible = !!(show && p && Object.keys(SIDES).length);
+    if (!ring.visible) return;
+    const r = target === 'main' ? 0.062 : SIDE_R + 0.004;
+    ring.scale.set(r, r, 1); ring.position.set(p.x, TH + 0.0007, p.z);
   }
 
   /* ============================================================== MOTION =====
@@ -718,20 +813,54 @@
     const from = card.obj.position.clone(), y0 = card.obj.rotation.y;
     await tween(ms || 320, (p) => { card.obj.position.lerpVectors(from, spot.pos, p); card.obj.rotation.y = y0 + (spot.yaw - y0) * p; });
   }
+  /** The dealer takes these to the tray. */
+  async function take(objs, x) {
+    objs = objs.filter(Boolean);
+    if (!objs.length) return;
+    sfx('chipsCollect', 0, at(x == null ? objs[0].position.x : x));
+    await Promise.all(objs.map(o => slide(o, trayTop(), 420)));
+    for (const o of objs) scene.remove(o);
+  }
+  /** The dealer pays `amount` from the tray to `to`. */
+  async function pay(amount, to) {
+    const s = put(stackOf(amount), trayTop());
+    sfx('chipStack', 330, at(to.x));
+    await slide(s, to, 450);
+    return s;
+  }
 
-  /** The opening deal: player, dealer up, player, dealer hole (face down). */
+  /** The opening deal: your stakes go in, then player, dealer up, player, dealer hole (face down). */
   async function openingDeal(r) {
-    view.hands = [{ cards: [], bet: betGroup, dbl: null, pay: null, staked: r.baseBet }];
-    if (!betGroup || betGroup.userData.amount !== r.baseBet) {   // dealt from elsewhere: the bet as the dealer would stack it
-      if (betGroup) scene.remove(betGroup);
-      const s = stackOf(r.baseBet); s.position.copy(betSpot(0, 1)); scene.add(s); view.hands[0].bet = s;
+    const vh = blankHand();
+    view.hands = [vh];
+    const g = pendGroups.main;
+    vh.bet = g && g.userData.amount === r.baseBet ? g : put(stackOf(r.baseBet), betSpot(0, 1));   // dealt from elsewhere: as the dealer would stack it
+    vh.staked = r.baseBet;
+    for (const k of Object.keys(r.side || {})) {
+      const sg = pendGroups[k], at2 = SIDES[k] || betSpot(0, 1).add(new V3(0, 0, 0.07));
+      view.side[k] = { stack: sg && sg.userData.amount === r.side[k].bet ? sg : put(stackOf(r.side[k].bet), at2), pay: null, done: false };
     }
-    betGroup = null; pendingChips = []; pending = 0;
-    const p = view.hands[0];
+    const used = new Set([vh.bet, ...Object.values(view.side).map(s => s.stack)]);
+    for (const g2 of Object.values(pendGroups)) if (!used.has(g2)) scene.remove(g2);
+    pend = { main: [] }; pendGroups = {};
+    renderTarget(false);
     for (const [who, j] of [['p', 0], ['d', 0], ['p', 1], ['d', 1]]) {
-      if (who === 'p') { const c = makeCard(r.hands[0].cards[j]); p.cards.push(c); await deal(c, cardSpot(0, 1, j), true); }
+      if (who === 'p') { const c = makeCard(r.hands[0].cards[j]); vh.cards.push(c); await deal(c, cardSpot(0, 1, j), true); }
       else { const c = makeCard(j === 0 ? r.dealer[0] : null); view.dealer.push(c); await deal(c, dealerSpot(j), j === 0); }
       await wait(90);
+    }
+  }
+  /** Pairs and 21+3 are decided by the first cards: the dealer settles them straight away, as at a real table. */
+  async function settleDealtSides(r) {
+    for (const k of ['perfectPairs', 'twentyOnePlus3']) {
+      const vs = view.side[k], sb = r.side && r.side[k];
+      if (!vs || !sb || vs.done) continue;
+      vs.done = true;
+      await wait(250);
+      if (sb.returned > 0) {
+        vs.text = `${catName(sb.outcome)} ${sb.pays}:1`;
+        vs.pay = await pay(sb.returned - sb.bet, SIDES[k].clone().add(new V3(Math.sign(SIDES[k].x) * 0.044, 0, 0)));
+      } else { await take([vs.stack]); vs.stack = null; }
     }
   }
 
@@ -742,33 +871,49 @@
       // A split: the second card of the hand that was in play becomes the next hand.
       const from = Math.min(view.active, view.hands.length - 1);
       const moved = view.hands[from].cards.pop();
-      view.hands.splice(from + 1, 0, { cards: [moved], bet: null, dbl: null, pay: null, staked: 0 });
+      const nh = blankHand(); nh.cards.push(moved);
+      view.hands.splice(from + 1, 0, nh);
     }
     const moves = [];
     view.hands.forEach((vh, i) => {
       vh.cards.forEach((c, j) => moves.push(moveCard(c, cardSpot(i, n, j, r.hands[i].doubled && j === 2))));
       if (vh.bet) moves.push(slide(vh.bet, betSpot(i, n), 320));
-      if (vh.dbl) moves.push(slide(vh.dbl, betSpot(i, n).add(new V3(0.045, 0, 0.01)), 320));
+      if (vh.dbl) moves.push(slide(vh.dbl, dblSpot(i, n), 320));
+      if (vh.free) moves.push(slide(vh.free, freeSpot(i, n, vh), 320));
     });
     await Promise.all(moves);
-    // stakes: the bet that came with a split, a double's second stack (own chips only)
+    // stakes: the bet that came with a split, a double's second stack (your chips); the house's free chips
     for (let i = 0; i < n; i++) {
       const vh = view.hands[i], h = r.hands[i];
       if (!vh.bet && h.bet > 0) {
-        const s = stackOf(h.doubled && !h.freeDoubled ? h.bet / 2 : h.bet);
-        s.position.copy(bankSpot()); scene.add(s); vh.bet = s; sfx('chipStack', 260, at(betSpot(i, n).x));
+        const s = put(stackOf(h.doubled && !h.freeDoubled ? h.bet / 2 : h.bet), bankSpot());
+        vh.bet = s; sfx('chipStack', 260, at(betSpot(i, n).x));
         await slide(s, betSpot(i, n), 360);
         vh.staked = s.userData.amount;
       }
       if (h.bet > vh.staked) {
-        const s = stackOf(h.bet - vh.staked);
-        s.position.copy(bankSpot()); scene.add(s); vh.dbl = s; sfx('chipStack', 260, at(betSpot(i, n).x));
-        await slide(s, betSpot(i, n).add(new V3(0.045, 0, 0.01)), 360);
+        const s = put(stackOf(h.bet - vh.staked), bankSpot());
+        vh.dbl = s; sfx('chipStack', 260, at(betSpot(i, n).x));
+        await slide(s, dblSpot(i, n), 360);
         vh.staked = h.bet;
+      }
+      if (h.free > vh.freeShown) {   // a free double or free split: the house's button, for the whole free amount
+        if (vh.free) scene.remove(vh.free);
+        const s = put(lammer(h.free), trayTop());
+        vh.free = s; vh.freeShown = h.free; sfx('chip', 200, at(betSpot(i, n).x));
+        await slide(s, freeSpot(i, n, vh), 400);
+      }
+    }
+    const pot = r.side && r.side.potOfGold;
+    if (pot && SIDES.potOfGold) {
+      while (view.coins.length < pot.coins) {   // one gold coin per free double or free split
+        const c = put(coin(), trayTop()), k = view.coins.length;
+        view.coins.push(c); sfx('chip', 150, at(SIDES.potOfGold.x));
+        await slide(c, SIDES.potOfGold.clone().add(new V3(0.042, 0.0011 + k * 0.0022, -0.006)), 380);
       }
     }
     if (r.insurance && !view.ins) {
-      const s = stackOf(r.insurance); s.position.copy(bankSpot()); scene.add(s); view.ins = s; sfx('chipStack', 280);
+      const s = put(stackOf(r.insurance), bankSpot()); view.ins = s; sfx('chipStack', 280);
       await slide(s, INS_SPOT, 380);
     }
     syncRack(); renderBank();
@@ -805,27 +950,27 @@
     for (let i = n - 1; i >= 0; i--) {   // right to left, as the dealer works
       const vh = view.hands[i], h = r.hands[i];
       if (h.returned === 0) {
-        if (vh.bet || vh.dbl) sfx('chipsCollect', 0, at(betSpot(i, n).x));
-        await Promise.all([vh.bet, vh.dbl].filter(Boolean).map(s => slide(s, TRAY.clone().add(new V3(0, 0.03, 0)), 420)));
-        for (const s of [vh.bet, vh.dbl]) if (s) scene.remove(s);
-        vh.bet = vh.dbl = null;
-      } else if (h.returned > h.bet) {
-        const s = stackOf(h.returned - h.bet);
-        s.position.copy(TRAY).add(new V3(0, 0.03, 0)); scene.add(s); vh.pay = s; sfx('chipStack', 330, at(betSpot(i, n).x));
-        await slide(s, betSpot(i, n).add(new V3(-0.045, 0, 0.012)), 450);
+        await take([vh.bet, vh.dbl, vh.free], betSpot(i, n).x);
+        vh.bet = vh.dbl = vh.free = null;
+      } else {
+        if (h.returned > h.bet) vh.pay = await pay(h.returned - h.bet, paySpot(i, n));
+        if (vh.free) { await take([vh.free]); vh.free = null; }   // the house's button goes back; it was paid in chips
       }
       await wait(120);
     }
+    await settleDealtSides(r);   // already done unless the hand was over at the deal
+    const pot = r.side && r.side.potOfGold, vp = view.side.potOfGold;
+    if (pot && vp && !vp.done) {
+      vp.done = true;
+      if (pot.returned > 0) {
+        vp.text = `${catName(pot.outcome)} ${pot.pays}:1`;
+        vp.pay = await pay(pot.returned - pot.bet, SIDES.potOfGold.clone().add(new V3(-0.044, 0, 0)));
+        await take(view.coins); view.coins = [];
+      } else { await take([vp.stack, ...view.coins]); vp.stack = null; view.coins = []; }
+    }
     if (view.ins) {
-      if (r.insuranceReturned > 0) {
-        const s = stackOf(r.insuranceReturned - r.insurance);
-        s.position.copy(TRAY); scene.add(s); view.insPay = s; sfx('chipStack', 300);
-        await slide(s, INS_SPOT.clone().add(new V3(-0.045, 0, 0)), 420);
-      } else {
-        sfx('chipsCollect');
-        await slide(view.ins, TRAY.clone().add(new V3(0, 0.03, 0)), 420);
-        scene.remove(view.ins); view.ins = null;
-      }
+      if (r.insuranceReturned > 0) view.insPay = await pay(r.insuranceReturned - r.insurance, INS_SPOT.clone().add(new V3(-0.045, 0, 0)));
+      else { await take([view.ins]); view.ins = null; }
     }
     say(outcomeText(r));
     const later = afterSettle.splice(0);
@@ -834,17 +979,21 @@
     await hold(queue.length ? 0 : 2600);
     await sweep();
   }
-  /** Cards into the discard holder, your chips back to your stacks. */
+  /** Cards into the discard holder, your chips back to your stacks (house chips to the tray). */
   async function sweep() {
     if (!onFelt()) { clearView(view.id); frozen = false; syncRack(); renderBank(); return; }
     const all = view.dealer.concat(...view.hands.map(h => h.cards));
     const moves = all.map(c => moveCard(c, { pos: DISCARD_AT.clone().add(new V3(0, 0.12, 0)), yaw: Math.PI / 4 }, 520));
-    const mine = [];
-    for (const vh of view.hands) for (const k of ['bet', 'dbl', 'pay']) if (vh[k]) mine.push(vh[k]);
+    const mine = [], house = [];
+    for (const vh of view.hands) { for (const k of ['bet', 'dbl', 'pay']) if (vh[k]) mine.push(vh[k]); if (vh.free) house.push(vh.free); }
+    for (const s of Object.values(view.side)) for (const k of ['stack', 'pay']) if (s[k]) mine.push(s[k]);
     if (view.ins) mine.push(view.ins); if (view.insPay) mine.push(view.insPay);
+    house.push(...view.coins);
     for (const s of mine) moves.push(slide(s, bankSpot(), 520));
+    for (const s of house) moves.push(slide(s, trayTop(), 520));
     sfx('cardSweep', 0, at(-0.3, 0.8));
     if (mine.length) sfx('chipsCollect', 280, at(BANK_X, 0.9));
+    for (const s of Object.values(view.side)) s.text = '';
     await Promise.all(moves);
     clearView(view.id);
     frozen = false; syncRack();
@@ -857,7 +1006,7 @@
     if (r.dealerBlackjack) return `${parts}Dealer has blackjack. ${net(r.net)}`;
     if (r.dealer22Push) return `${parts}Dealer 22 pushes. ${net(r.net)}`;
     const d = BJ.handValue(r.dealer);
-    if (r.hands.length === 1 && r.hands[0].outcome === 'blackjack') return `Blackjack! You win ${fmt(r.net)}`;
+    if (r.hands.length === 1 && r.hands[0].outcome === 'blackjack') return `Blackjack! ${net(r.net)}`;
     return parts + (d.bust ? 'Dealer busts. ' : '') + net(r.net);
   }
   const net = (n) => n > 0 ? `You win ${fmt(n)}` : n < 0 ? `You lose ${fmt(-n)}` : 'Push';
@@ -879,6 +1028,7 @@
       clearView(s.id);
       say('');
       await openingDeal(r);
+      await settleDealtSides(r);
       dealing = false;
     }
     if (!r || (view.settled && !s.live)) return;   // already shown (or a finished hand from before you sat down)
@@ -916,16 +1066,26 @@
   const CHIP_BTNS = [5, 25, 100, 500, 1000];
   const table = () => host.table();
   const stepOf = (t) => Math.max(t.step || 1, t.rules.betUnit);
-  function betError(amt) {
-    const t = table(), step = stepOf(t);
-    return amt < t.min ? `The minimum bet here is ${fmt(t.min)}.`
-      : amt > t.max ? `The most you can bet here is ${fmt(t.max)}.`
-      : amt % step ? `Bets go in steps of ${step}, so a blackjack always pays whole chips: add ${step - amt % step} more.`
-      : amt > rackTotal(rack) + pending ? 'Not enough chips.' : '';
+  const betSum = (b) => b.main + Object.values(b.side).reduce((t, v) => t + v, 0);
+  /** What's wrong with a bet { main, side }, in words, or ''. */
+  function betError(b) {
+    const t = table(), step = stepOf(t), amt = b.main;
+    if (!amt) return betSum(b) ? 'Side bets ride with a main bet: put chips on your main spot too.' : '';
+    if (amt < t.min) return `The minimum bet here is ${fmt(t.min)}.`;
+    if (amt > t.max) return `The most you can bet here is ${fmt(t.max)}.`;
+    if (amt % step) return `Bets go in steps of ${step}, so a blackjack always pays whole chips: add ${step - amt % step} more.`;
+    for (const k of Object.keys(b.side)) if (b.side[k] > t.max) return `The most on ${SIDE_NAME[k]} is ${fmt(t.max)}.`;
+    if (betSum(b) > rackTotal(rack) + pendTotal()) return 'Not enough chips.';
+    return '';
   }
-  const betOk = () => pending > 0 && !betError(pending);
-  const lastBet = () => host.lastBet() || 0;
-  const canRebet = () => lastBet() > 0 && !betError(lastBet()) && rackTotal(rack) + pending >= lastBet();
+  const betOk = () => pendTotal() > 0 && !betError(pendBet());
+  /** The last bet (the page's: TS().bet and TS().side), on this table's spots. */
+  function lastBet() {
+    const l = host.lastBet() || {}, side = {};
+    for (const k of Object.keys(SIDES)) if (l.side && l.side[k] > 0) side[k] = l.side[k];
+    return { main: l.main || 0, side };
+  }
+  const canRebet = () => { const l = lastBet(); return l.main > 0 && !betError(l) && rackTotal(rack) + pendTotal() >= betSum(l); };
   {
     const box = $('betCtl');
     for (const v of CHIP_BTNS) {
@@ -942,44 +1102,60 @@
       b.onclick = () => whenFree(fn); box.appendChild(b);
     }
   }
+  /** The spot buttons (Bet / Pairs / 21+3 / Pot of Gold), for the open table. */
+  function buildSpots() {
+    const box = $('spots');
+    const keys = ['main', ...Object.keys(SIDES)];
+    box.innerHTML = keys.length > 1 ? '<small>Chips go on</small>' + keys.map(k => `<button data-spot="${k}">${SIDE_SHORT[k]}</button>`).join('') : '';
+    box.querySelectorAll('button').forEach(b => { b.onclick = () => setTarget(b.dataset.spot); });
+  }
+  function setTarget(k) {
+    if (k !== 'main' && !SIDES[k]) return;
+    target = k; refresh();
+  }
   async function addChip(v) {
-    if (busy() || host.state().live || pending + v > table().max || rackTotal(rack) < v) return;
-    if (!pending) say('');
+    if (busy() || host.state().live || pendSum(target) + v > table().max || rackTotal(rack) < v) return;
+    if (!pendTotal()) say('');
     const from = (PILE_TOP[v] || bankSpot()).clone();
     const chips = rackTakeChip(v);
     if (!chips) return;
     renderBank();
-    const flying = stackFrom(chips); flying.position.copy(from); scene.add(flying); sfx('chip', 200);
-    const top = new V3(0, TH + (betGroup ? betGroup.userData.height : 0), BET_R);
-    pendingChips.push(...chips); pending += v;
+    const k = target, flying = put(stackFrom(chips), from); sfx('chip', 200);
+    const top = spotPos(k).clone().setY(TH + (pendGroups[k] ? pendGroups[k].userData.height : 0));
+    (pend[k] = pend[k] || []).push(...chips);
     refresh();
     await slide(flying, top, 240);
     scene.remove(flying);
-    renderPendingBet(); refresh();
+    renderPending(); refresh();
   }
+  function returnPending() { for (const k of Object.keys(pend)) rackReturn(pend[k]); pend = { main: [] }; }
   function clearBet() {
-    if (busy() || !pending) return;
-    rackReturn(pendingChips); pendingChips = []; sfx('chipsCollect');
-    renderPendingBet(); renderBank(); say(''); refresh();
+    if (busy() || !pendTotal()) return;
+    returnPending(); sfx('chipsCollect');
+    renderPending(); renderBank(); say(''); refresh();
   }
   function rebet() {
     if (busy() || host.state().live || !canRebet()) return;
-    rackReturn(pendingChips); pendingChips = [];
-    const chips = rackTake(lastBet());
-    if (!chips) return;
-    pendingChips = chips; sfx('chipStack'); say('');
-    renderPendingBet(); renderBank(); refresh();
+    returnPending();
+    const l = lastBet();
+    for (const [k, amt] of [['main', l.main], ...Object.entries(l.side)]) {
+      const chips = rackTake(amt);
+      if (!chips) { returnPending(); break; }
+      pend[k] = chips;
+    }
+    sfx('chipStack'); say('');
+    renderPending(); renderBank(); refresh();
   }
-  /** Deal: the chips on your spot become the casino's bet (the page deals; online, the server). */
+  /** Deal: the chips on your spots become the casino's bets (the page deals; online, the server). */
   async function doDeal() {
     if (busy() || host.state().live) return;
-    if (!pending && canRebet()) { rebet(); await wait(250); }
+    if (!pendTotal() && canRebet()) { rebet(); await wait(250); }
     if (!betOk()) { refresh(); return; }
-    const before = host.rack();
+    const b = pendBet(), before = host.rack();
     host.setRack(rack);         // the exact chips you put down leave your stacks
     dealing = true; refresh();
     let ok = false;
-    try { ok = await host.deal(pending); }
+    try { ok = await host.deal(b.main, b.side); }
     finally {
       if (!ok) {                // refused (limit, chips, connection): your chips are still yours
         dealing = false;
@@ -1011,26 +1187,48 @@
   $('leave').onclick = () => T3D.close();
   $('viewBtn').onclick = toggleView;
 
+  /* Click a betting spot on the felt to put your chips there. */
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), feltPlane = new THREE.Plane(new V3(0, 1, 0), -TH), hit = new V3();
+  function spotAt(e) {
+    const rc = cv.getBoundingClientRect();
+    ndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (!ray.ray.intersectPlane(feltPlane, hit)) return null;
+    const spots = [['main', betSpot(0, 1), 0.07], ...Object.keys(SIDES).map(k => [k, SIDES[k], 0.05])];
+    for (const [k, p, r] of spots) if (Math.hypot(hit.x - p.x, hit.z - p.z) < r) return k;
+    return null;
+  }
+  const betting = () => host && !host.state().live && !dealing;
+  cv.addEventListener('click', (e) => { if (!betting() || !Object.keys(SIDES).length) return; const k = spotAt(e); if (k) setTarget(k); });
+  cv.addEventListener('pointermove', (e) => { cv.style.cursor = betting() && Object.keys(SIDES).length && spotAt(e) ? 'pointer' : ''; });
+
   function refresh() {
     if (!host) return;
     const s = host.state(), r = s.round, live = s.live;
-    const betting = !live && !dealing;
-    $('betCtl').classList.toggle('on', betting);
+    const bettingNow = !live && !dealing;
+    $('betCtl').classList.toggle('on', bettingNow);
+    $('spots').classList.toggle('on', bettingNow && Object.keys(SIDES).length > 0);
     $('playCtl').classList.toggle('on', live && r.phase === 'player');
     $('insCtl').classList.toggle('on', live && r.phase === 'insurance');
-    if (betting) {
+    renderTarget(bettingNow && !running);
+    if (bettingNow) {
       const settling = running;   // the last hand is still on the felt: clicks wait for the sweep
-      const have = rackTotal(rack) + (settling && r ? r.returned : 0);
-      $('dealBtn').disabled = pending ? !betOk() : !(canRebet() || (settling && lastBet() && have >= lastBet()));
-      $('dealBtn').firstChild.textContent = pending || !lastBet() ? 'Deal' : `Deal ${fmt(lastBet())}`;
-      $('clear').disabled = settling || !pending;
-      $('rebet').disabled = settling || !canRebet() || pending === lastBet();
-      wrap.querySelectorAll('.chipbtn').forEach(b => { b.disabled = pending + +b.dataset.v > table().max || have < +b.dataset.v; });
+      const have = rackTotal(rack) + (settling && r ? r.returned : 0), l = lastBet(), lt = betSum(l), pt = pendTotal();
+      $('dealBtn').disabled = pt ? !betOk() : !(canRebet() || (settling && l.main && have >= lt));
+      $('dealBtn').firstChild.textContent = pt || !lt ? 'Deal' : `Deal ${fmt(lt)}`;
+      $('clear').disabled = settling || !pt;
+      $('rebet').disabled = settling || !canRebet() || JSON.stringify(pendBet()) === JSON.stringify(l);
+      wrap.querySelectorAll('.chipbtn').forEach(b => { b.disabled = pendSum(target) + +b.dataset.v > table().max || have < +b.dataset.v; });
+      $('spots').querySelectorAll('button').forEach(b => {
+        b.classList.toggle('on', b.dataset.spot === target);
+        const amt = pendSum(b.dataset.spot);
+        b.textContent = SIDE_SHORT[b.dataset.spot] + (amt ? ` ${fmt(amt)}` : '');
+      });
       if (!settling) {
-        const err = pending ? betError(pending) : '';
+        const err = pt ? betError(pendBet()) : '';
         if (err) say(err);
-        else if (!pending && !$('msg').textContent) say(rackTotal(rack) < table().min ? 'Not enough chips for this table.' : 'Place your bet');
-        else if (pending && betOk() && /steps of|minimum|most you can/.test($('msg').textContent)) say('');
+        else if (!pt && !$('msg').textContent) say(rackTotal(rack) < table().min ? 'Not enough chips for this table.' : 'Place your bet');
+        else if (pt && betOk() && /steps of|minimum|most you can|most on|ride with/.test($('msg').textContent)) say('');
       }
     } else if (live) {
       const legal = BJ.legalActions(r, host.bankroll()), free = BJ.freeOffers(r);
@@ -1043,8 +1241,8 @@
   }
   function renderBankNumber() {
     $('bank').textContent = fmt(rackTotal(rack));
-    const s = host.state();
-    $('bet').textContent = fmt(pending || (s.live ? s.round.wagered : 0));
+    const s = host && host.state();
+    $('bet').textContent = fmt(pendTotal() || (s && s.live ? s.round.wagered : 0));
   }
 
   /* ---- Sound: the table's own (recordings), and the room around you ---- */
@@ -1065,7 +1263,7 @@
     soundBtns();
   };
 
-  /* ---- Hand totals, floating over the felt ---- */
+  /* ---- Hand totals and side-bet wins, floating over the felt ---- */
   const labelBox = $('labels'), labels = [];
   function labelAt(i) {
     while (labels.length <= i) { const d = document.createElement('div'); d.className = 'label'; labelBox.appendChild(d); labels.push(d); }
@@ -1081,7 +1279,7 @@
   function drawLabels() {
     let k = 0;
     const W = wrap.clientWidth, H = wrap.clientHeight;
-    const put = (text, pos, cls) => {
+    const label = (text, pos, cls) => {
       const el = labelAt(k++);
       tmpV.copy(pos).project(camera);
       el.style.left = ((tmpV.x + 1) / 2 * W) + 'px';
@@ -1093,29 +1291,44 @@
       if (!vh.cards.length) return;
       const t = totalText(vh.cards.map(c => c.c));
       const on = s.live && r && r.phase === 'player' && r.active === i && r.hands.length > 1;
-      put(t, new V3(handX(i, view.hands.length) - 0.105, TH, 0.66), (on ? 'on ' : '') + (t.includes('Bust') ? 'bust' : t === 'Blackjack' ? 'bj' : ''));
+      label(t, new V3(handX(i, view.hands.length) - 0.105, TH, 0.66), (on ? 'on ' : '') + (t.includes('Bust') ? 'bust' : t === 'Blackjack' ? 'bj' : ''));
     });
+    for (const key of Object.keys(view.side)) {
+      const vs = view.side[key];
+      if (vs.text && SIDES[key]) label(vs.text, SIDES[key].clone().add(new V3(0, 0.03, -0.045)), 'bj');
+    }
     const shown = view.dealer.filter(c => c.up && c.c != null).map(c => c.c);
-    if (shown.length) put(totalText(shown), new V3(-0.185, TH, 0.265), '');
+    if (shown.length) label(totalText(shown), new V3(-0.185, TH, 0.265), '');
     for (let i = k; i < labels.length; i++) labels[i].style.opacity = 0;
   }
 
-  /** Draw a round as it stands, with no animation (opening the 3D view mid-hand). */
+  /** Draw a round as it stands, with no animation (sitting down mid-hand). */
   function restore(s) {
     const r = s.round;
     clearView(s.id);
     if (!r || !s.live) { view.settled = true; return; }
     const n = r.hands.length;
     view.hands = r.hands.map((h, i) => {
-      const vh = { cards: [], bet: null, dbl: null, pay: null, staked: h.bet };
+      const vh = blankHand();
+      vh.staked = h.bet; vh.freeShown = h.free;
       h.cards.forEach((c, j) => { const card = makeCard(c); place(card, cardSpot(i, n, j, h.doubled && j === 2), true); vh.cards.push(card); });
       const own = h.doubled && !h.freeDoubled ? h.bet / 2 : h.bet;
-      if (own > 0) { vh.bet = stackOf(own); vh.bet.position.copy(betSpot(i, n)); scene.add(vh.bet); }
-      if (h.doubled && !h.freeDoubled) { vh.dbl = stackOf(h.bet / 2); vh.dbl.position.copy(betSpot(i, n).add(new V3(0.045, 0, 0.01))); scene.add(vh.dbl); }
+      if (own > 0) vh.bet = put(stackOf(own), betSpot(i, n));
+      if (h.doubled && !h.freeDoubled) vh.dbl = put(stackOf(h.bet / 2), dblSpot(i, n));
+      if (h.free > 0) vh.free = put(lammer(h.free), freeSpot(i, n, vh));
       return vh;
     });
     r.dealer.forEach((c, j) => { const card = makeCard(j === 1 ? null : c); place(card, dealerSpot(j), j === 0); view.dealer.push(card); });
-    if (r.insurance) { view.ins = stackOf(r.insurance); view.ins.position.copy(INS_SPOT); scene.add(view.ins); }
+    for (const k of Object.keys(r.side || {})) {
+      const sb = r.side[k], p = SIDES[k] || betSpot(0, 1).add(new V3(0, 0, 0.07));
+      const vs = view.side[k] = { stack: put(stackOf(sb.bet), p), pay: null, done: k !== 'potOfGold' };
+      if (k === 'potOfGold') continue;
+      if (sb.returned > 0) { vs.text = `${catName(sb.outcome)} ${sb.pays}:1`; vs.pay = put(stackOf(sb.returned - sb.bet), p.clone().add(new V3(Math.sign(p.x) * 0.044, 0, 0))); }
+      else { scene.remove(vs.stack); vs.stack = null; }
+    }
+    const pot = r.side && r.side.potOfGold;
+    if (pot && SIDES.potOfGold) for (let k = 0; k < pot.coins; k++) view.coins.push(put(coin(), SIDES.potOfGold.clone().add(new V3(0.042, 0.0011 + k * 0.0022, -0.006))));
+    if (r.insurance) view.ins = put(stackOf(r.insurance), INS_SPOT);
     view.active = r.active;
     prompt(r);
   }
@@ -1153,19 +1366,21 @@
     /**
      * Sit down. host: table() { id, name, room, rules, min, max, step },
      * state() { round, live, id }, bankroll(), busy(), rack(), setRack(r),
-     * shoe() { pos, size }, lastBet(), deal(amount) -> Promise<bool>, act(a),
+     * shoe() { pos, size, csm }, lastBet() { main, side }, deal(main, side) -> Promise<bool>, act(a),
      * message(), mode(), close().
      */
     open(h) {
       host = h;
       const t = table();
+      SIDES = sideSpots(t.rules); target = 'main';
       printFelt(t.id, t.rules);
+      buildSpots();
       $('name').textContent = t.name + (t.room ? ` · ${t.room}` : '');
       $('rules').textContent = `${t.rules.decks} decks · Blackjack pays ${t.rules.blackjackPays[0]} to ${t.rules.blackjackPays[1]} · ` +
         (t.rules.hitSoft17 ? 'Dealer hits soft 17' : 'Dealer stands on all 17s') + (t.rules.csm ? ' · Continuous shuffler' : '');
       $('lim').textContent = `Min ${fmt(t.min)} · Max ${fmt(t.max)} · Steps of ${stepOf(t)}`;
       wrap.hidden = false; open = true;
-      pendingChips = []; pending = 0; renderPendingBet();
+      pend = { main: [] }; renderPending();
       frozen = false; rack = host.rack();
       restore(host.state());
       resize(); renderDiscard(); renderBank(); say(''); refresh();
@@ -1178,7 +1393,7 @@
       if (!open) return;
       open = false; wrap.hidden = true;
       if (holdEnd) holdEnd();
-      pendingChips = []; renderPendingBet();
+      pend = { main: [] }; renderPending();
       clearView(null);
       if (typeof SFX === 'object' && SFX.useSamples) SFX.useSamples(false);
       const h = host; host && h.close();
@@ -1190,7 +1405,7 @@
     isOpen: () => open,
     // For the headless checks and screenshots only: advance animations, read the drawn state.
     _test: { step: (t) => stepTweens(t), busy: () => busy(), running: () => running, rack: () => Object.assign({}, rack),
-             pending: () => pending, view: () => view, rackTotal },
+             pending: () => pendTotal(), target: () => target, setTarget: (k) => setTarget(k), view: () => view, rackTotal },
   };
   root.T3D = T3D;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
