@@ -14,7 +14,9 @@
  * Recordings: a page that also loads casino-sounds.js (real chips and cards,
  * CC0, embedded as base64 so file:// works) gets them through addSamples();
  * a name with recordings plays a random one of them, anything else (or a
- * browser that can't decode them) gets the synthesized sound.
+ * browser that can't decode them) gets the synthesized sound. Recordings
+ * play only while useSamples(true) (the 3D table turns them on while it's
+ * open), so loading them doesn't change the 2D casino's sound.
  */
 (function (root) {
   'use strict';
@@ -23,6 +25,7 @@
   let sampleSrc = null;          // name -> [base64 Ogg], until decoded
   const SAMPLES = {};            // name -> [AudioBuffer]
   const SAMPLE_VOL = 1.0;
+  let useRec = false;            // recordings play only where a page turns them on (the 3D table)
   let on = (() => { try { return root.localStorage ? root.localStorage.getItem(KEY) !== 'off' : true; } catch (e) { return true; } })();
 
   function audio() {
@@ -174,7 +177,7 @@
     const a = AREAS[want];
     if (!a || !bus || ctx.state !== "running") return;
     const t0 = ctx.currentTime + 0.05, at = () => t0 + Math.random() * TICK, out = bus;
-    const rec = (name) => SAMPLES[name] && SAMPLES[name].length ? SAMPLES[name] : null;
+    const rec = (name) => useRec && SAMPLES[name] && SAMPLES[name].length ? SAMPLES[name] : null;
     const away = () => ({ pan: Math.random() * 1.6 - 0.8, vol: 0.45 + Math.random() * 0.4 });
     if (rec('chipsCollect') && Math.random() < a.chips * TICK) {   // recorded: chips handled at another table
       playSample(Math.random() < 0.6 ? rec('chipsCollect') : rec('chipStack') || rec('chipsCollect'), at(), away(), out);
@@ -216,7 +219,7 @@
     if (!(SOUNDS[name] || SOUNDS[FALLBACK[name]]) || !audio()) return;
     const t = ctx.currentTime + Math.max(0, delayMs || 0) / 1000;
     try {
-      const set = SAMPLES[name];
+      const set = useRec && SAMPLES[name];
       if (set && set.length) return playSample(set, t, arg && typeof arg === 'object' ? arg : {});
       (SOUNDS[name] || SOUNDS[FALLBACK[name]])(t, arg && typeof arg === 'object' ? undefined : arg);
     } catch (e) { /* audio is decoration */ }
@@ -229,7 +232,8 @@
     if (on) sync();
   }
 
-  const SFX = { play, setOn, ambient, addSamples, isOn: () => on, hasSamples: (n) => !!(SAMPLES[n] && SAMPLES[n].length),
+  const SFX = { play, setOn, ambient, addSamples, useSamples: (v) => { useRec = !!v; },
+                isOn: () => on, hasSamples: (n) => !!(SAMPLES[n] && SAMPLES[n].length),
                 names: Object.keys(SOUNDS), areas: Object.keys(AREAS) };
   if (typeof module === 'object' && module.exports) module.exports = SFX;
   else root.SFX = SFX;

@@ -393,8 +393,10 @@ placing, shuffle, chip lay/stack/handle/clack, base64-embedded so file://
 still works. A page that loads it after `sound.js` gets them through
 `SFX.addSamples`; `play(name, ms, { pan, vol })` picks a random take, and
 names without recordings (or a browser that can't decode Ogg) use the
-synthesized sound (`FALLBACK` maps the recording-only names). Only the 3D
-table loads it so far; the 2D casino is unchanged. The 3D table's `room`
+synthesized sound (`FALLBACK` maps the recording-only names). The page
+loads it when you sit down in 3D, and recordings play only while
+`SFX.useSamples(true)` (the 3D table, while open): the 2D casino sounds as
+before. The 3D table's `room`
 ambience (other tables, recorded, quiet, panned) has its own toggle there;
 the 2D rule above (floor sound on Home only) still stands.
 
@@ -422,10 +424,10 @@ Tab icons are one SVG sprite at the top of `<body>` (`gi-<game>`); the map's
 details panel reuses them (`flIcon`). Felt colours stay a shop cosmetic
 (`--felt`); baccarat and craps set their own via `--felt` on their felt.
 
-## 3D table (test)
+## 3D table
 
-`table3d.html` (owner's request, 2026-12-06): one blackjack table in 3D, a
-seated view, to find out whether 3D gives the feeling of being in a casino
+`table3d.js` (`T3D`, owner's request, 2026-12-06): the blackjack tables in 3D,
+a seated view, to give the feeling of being in a casino
 (the owner's vision: everything together, the chip heights, the dealer, the
 cards, the sound, selective bright lights). Desktop first; phones keep the
 2D page (a phone 3D view would be seated only: pick a game on the map, pick
@@ -434,19 +436,35 @@ a table, sit; no walking).
 - three.js is approved by the owner (hard rule 4's deliberate decision) as a
   LOCAL file: `vendor/three.min.js`, r159, the last release shipped as a
   classic script, so the page still opens from file://. No CDN, no modules.
-- The page loads `blackjack-core.js` and `tables.js` like everything else;
-  it only renders. Rules and the felt's printing are read from
-  `TABLE_RULES.blackjack` / `floor.bj`, never typed in.
-- Practice chips only, under `casino.table3d.v1`, apart from the casino's
-  balance and economy while it's a test. The bank follows the same flow as
-  the page: wagers leave when made, `round.returned` is paid once
-  (`round.paid`), saved after every change, so a reload restores the hand.
-- Your chips are a real rack (`st.rack`, counts per denomination, saved):
-  clicking a chip button takes THAT chip (change from a bigger one only
-  when you have none), bets/doubles/splits/insurance take real chips
-  (`rackTake`), and every stack carries `userData.chips` so the sweep
-  returns exactly the chips on the felt. `rackTotal(rack)` always equals
-  the chips not on the table; `rackCheck()` rebuilds it if a save disagrees.
+- **A renderer only** (roadmap item 1, done). "Sit down in 3D" (`#bj3d`,
+  hidden on phones) or `index.html?3d` calls `bj3dEnter()`, which loads
+  `vendor/three.min.js`, `casino-sounds.js` and `table3d.js` on demand
+  and opens `T3D` over the page (z-index 70: toasts and `bigHit` show
+  above it). The page's 3D TABLE section gives it `BJ3D_HOST`: the table
+  (rules, floor limits), `state()` (`TS().round || TS().last`, and `id`
+  = rounds + live, so a new deal is a new id and its settlement isn't),
+  `deal(amount)` -> `bjDeal()`, `act(a)` -> `bjAct()` (online: the
+  server), the rack. Every chip moves in the page's controller, exactly as
+  in 2D; `bjRender()` calls `T3D.update()`, which animates whatever is new
+  (deal, cards, split, double, insurance, hole card turned, settle, sweep).
+  Online the hole card is null until the hand is over: drawn face down,
+  given its face by `reveal()` at the end. `bjSettle`'s win sound and big
+  win popup wait for the 3D result (`T3D.afterSettle`). Never add game
+  logic to table3d.js.
+- Side bets aren't on the 3D felt yet (item 2): `deal()` clears
+  `TS().side` for the 3D deal and restores it after.
+- Your chips are the casino's rack (`RACK[rackMode()]`, the 2D tray's):
+  clicking a chip button takes THAT chip from a local copy (change from a
+  bigger one only when you have none); at Deal the copy becomes the rack
+  (`host.setRack`), restored if the deal is refused. Stacks carry
+  `userData.chips`; during a settlement the drawn rack stays as it was
+  until the sweep brings your chips back (`frozen`).
+- Checks: a headless Chrome run through the real page (offline, every
+  table: bankroll delta = stats net, rack = bankroll, drawn cards = the
+  round, econReconcile ok) and online against `PLAY.handle` + the test
+  server's `memStore` served over http (wallet delta = ledger, hole card
+  never known early). `T3D._test` exposes tween stepping and the drawn
+  state for those runs only.
 - Owner feedback (2026-12-06): Deal must never be mysteriously off. An
   off-step bet says what to add (`betError`); Deal with an empty spot
   repeats the last bet; clicks during the pause after a hand end the pause
@@ -457,7 +475,7 @@ a table, sit; no walking).
   and turn as they land, chips glide. Don't bring back hands or a dealer
   figure unless the owner asks.
 - Screenshots: headless Chrome draws few frames with software GL, so a shot
-  script calls `stepTweens(performance.now() + 1e7)` on an interval.
+  script calls `T3D._test.step(performance.now() + 1e7)` on an interval.
 
 ## Pai Gow Poker
 
@@ -672,9 +690,10 @@ was considered and dropped by the owner.
 
 Owner's queue (2026-12-02): Pai Gow (done), star tournaments (done), video poker (done), baccarat (done), craps (done), more slot machines (done), a vector-art
 visual overhaul, then shared tables.
-Owner's direction (2026-12-06): the 3D casino (see "3D table (test)" and the
-README's "The 3D casino" list, in order). First: the 3D table on real chips,
-driven by index.html's blackjack controller, the 3D code a renderer only.
+Owner's direction (2026-12-06): the 3D casino (see "3D table" and the
+README's "The 3D casino" list, in order). Item 1 (real chips, the page's
+controller driving a renderer) is done; next, item 2: side-bet spots,
+Free Bet's house chips, sitting down from the floor map.
 Shared tables come later, designed for the 3D seats.
 Friend lists: still undecided.
 

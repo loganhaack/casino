@@ -246,6 +246,12 @@
   .actions button.danger { background: #a83f3f; color: #fff; }
   .actions button:disabled { opacity: .3; cursor: not-allowed; }
 
+  .sit3d { margin-top: 12px; text-align: center; }
+  .sit3d button { font: 600 14px var(--sans, system-ui), sans-serif; color: var(--chip); cursor: pointer; padding: 9px 20px;
+    border-radius: 999px; background: rgba(0,0,0,.28); border: 1px solid rgba(232,193,74,.55); letter-spacing: .02em; }
+  .sit3d button:hover:not(:disabled) { background: rgba(232,193,74,.12); border-color: var(--chip); }
+  .sit3d button:disabled { opacity: .6; cursor: progress; }
+  @media (pointer: coarse), (max-width: 760px) { .sit3d { display: none; } }   /* 3D is desktop first */
   .msg {
     margin-top: 14px; padding: 11px 14px; border-radius: 8px;
     background: rgba(0,0,0,.3); font-size: 14px; min-height: 42px;
@@ -1322,6 +1328,7 @@
 
       <div class="msg" id="bjMsg">Set your bet and deal.</div>
       <div class="hint" id="bjHint"></div>
+      <div class="sit3d"><button id="bj3d" class="ghost" title="Take a seat at this table in 3D: same chips, same cards, same rules">Sit down in 3D</button></div>
     </div>
 
     <div class="grid2">
@@ -2828,9 +2835,71 @@ function bjSettle(r, prefix) {
   bankRelease();
   bjRenderStats();
   bjRenderLog();
-  if (net > 0) sfx('win', animLeft(), net >= 2 * r.baseBet ? 2 : 1);
-  if (net >= 15 * r.wagered && net >= 100) setTimeout(() => bigHit('Big win', net, T().name, null, { bet: r.wagered, ladder: 'table' }), animLeft() + 400);
+  const celebrate = (ms) => {
+    if (net > 0) sfx('win', ms, net >= 2 * r.baseBet ? 2 : 1);
+    if (net >= 15 * r.wagered && net >= 100) setTimeout(() => bigHit('Big win', net, T().name, null, { bet: r.wagered, ladder: 'table' }), ms + 400);
+  };
+  if (bj3dOpen()) T3D.afterSettle(() => celebrate(0));   // when the 3D table shows the result
+  else celebrate(animLeft());
 }
+
+/* ============================================================ 3D TABLE =====
+   table3d.js draws the blackjack table you're at in 3D (desktop). It is a
+   renderer only: every deal and action goes through bjDeal / bjAct (online:
+   the server), every chip through this controller, exactly as in 2D. Its
+   files load only when you sit down. Side bets come to the 3D table next;
+   until then a 3D deal is the main bet only (your side-bet settings stay). */
+const bj3dOpen = () => typeof T3D === 'object' && T3D.isOpen();
+/** Which round the table is on: a new deal changes it, the settlement of that deal doesn't. */
+const bj3dId = () => TS().stats.rounds + (TS().round ? 1 : 0);
+const BJ3D_HOST = {
+  table: () => ({ id: bjTable, name: T().name, room: T().room, rules: T().rules,
+                  min: FLOOR[bjTable].min, max: tableMax(bjTable), step: FLOOR[bjTable].step }),
+  state: () => ({ round: TS().round || TS().last, live: !!TS().round, id: bj3dId() }),
+  bankroll: () => bankroll(),
+  busy: () => !!(online() && ON.busy),
+  rack: () => Object.assign({}, rackSync(bankroll())),
+  setRack(r) { RACK[rackMode()] = Object.assign({}, r); rackSave(); },
+  shoe: () => TS().shoe ? { pos: TS().shoe.pos, size: TS().shoe.cards.length, csm: !!TS().shoe.csm } : null,
+  lastBet: () => TS().bet,
+  async deal(amount) {
+    const ts = TS(), before = bj3dId(), bet = ts.bet, side = ts.side;
+    ts.bet = amount; ts.side = {};
+    try { await bjDeal(); } finally { ts.side = side; }
+    const ok = bj3dId() !== before;
+    if (!ok) ts.bet = bet;
+    return ok;
+  },
+  act: (a) => bjAct(a),
+  message: () => $('bjMsg').textContent,
+  mode: () => online() ? (tnOn() ? 'Tournament stack' : 'Chips (online)') : 'Chips',
+  close() { if (typeof SFX === 'object' && SFX.ambient) SFX.ambient(null); renderBank(); bjRender(); },
+};
+let bj3dLoading = false, bj3dSounds = false;
+function bj3dScript(src) {
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = res; el.onerror = () => rej(new Error('missing ' + src));
+    document.head.appendChild(el);
+  });
+}
+async function bj3dEnter() {
+  if (bj3dLoading || bj3dOpen() || !BJ_TABLES[S.game]) return;
+  const b = $('bj3d');
+  bj3dLoading = true; b.disabled = true; b.textContent = 'Setting up the table...';
+  try {
+    if (typeof THREE !== 'object') await bj3dScript('vendor/three.min.js');
+    if (!bj3dSounds && typeof SFX === 'object') { await bj3dScript('casino-sounds.js'); bj3dSounds = true; }
+    if (typeof T3D !== 'object') await bj3dScript('table3d.js');
+    if (typeof T3D !== 'object') throw new Error('no WebGL here?');
+    T3D.open(BJ3D_HOST);
+  } catch (e) {
+    $('bjMsg').textContent = 'The 3D table could not load (' + e.message + '). The 2D table works as always.';
+  } finally {
+    bj3dLoading = false; b.disabled = false; b.textContent = 'Sit down in 3D';
+  }
+}
+$('bj3d').addEventListener('click', bj3dEnter);
 
 /* Display only: what each table last drew, so a render animates just the
  * cards that are new since then. Never saved, never read by game logic. */
@@ -2902,6 +2971,7 @@ function bjPlanAnim(r, live, holeHidden) {
 }
 
 function bjRender() {
+  if (bj3dOpen()) T3D.update();   // the 3D table animates whatever is new (it reads, never writes)
   renderBank();
   $('bjBet').innerHTML = betHTML(TS().bet);
   for (const k of BJ_SIDE_KEYS) {
@@ -7963,6 +8033,8 @@ bjRenderLog();
 bjRenderRules();
 showGame(S.game);
 if (TS().round) $('bjMsg').textContent = 'Round in progress, restored from your last visit.';
+// index.html?3d (the old table3d.html link): straight to a seat at the blackjack table.
+if (typeof location === 'object' && /[?&]3d(&|=|$)/.test(location.search)) { if (!BJ_TABLES[S.game]) showGame('bj'); bj3dEnter(); }
 
 // A Three Card Poker hand that was waiting on play/fold when the page closed.
 if (S.tcpRound) {
